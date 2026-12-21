@@ -55,6 +55,6 @@ test('link rejected',t=>{
 })
 test('command has no write action',async()=>{
  let cmd
- apply({effect:f=>f().next(),commands:{register:c=>cmd=c}})
+ apply({effect:f=>[...f()],commands:{register:c=>cmd=c}})
  assert.equal((await cmd.handler({rawInput:'delete'})).kind,'success')
 })

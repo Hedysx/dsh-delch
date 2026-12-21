@@ -1,6 +1,6 @@
 {
   "name": "dsh-delch",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "type": "module",
   "main": "index.js",
   "bin": {
@@ -10,13 +10,14 @@
     "cli.js",
     "index.js",
     "store.js",
-    "cordis.patch.yml"
+    "cordis.patch.yml",
+    "update.js"
   ],
   "engines": {
     "node": ">=24"
   },
   "scripts": {
-    "test": "node --test test.js bundle.test.js"
+    "test": "node --test test.js bundle.test.js update.test.js"
   },
   "dsh": {
     "bundle": {
