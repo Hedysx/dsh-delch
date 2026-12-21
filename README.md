@@ -5,13 +5,13 @@
 ## 使用
 
 1. 完全退出桌面、CLI 和其他可能写入同一数据目录的进程。不要在自动化代理或不受信任的工作区内运行。
-2. 在源码目录运行 `node cli.js`。也可用 `npm install -g ./dsh-delch-0.1.0.tgz` 安装终端命令 `dsh-delch`。
+2. 在源码目录运行 `node cli.js`。也可用 `npm install -g ./dsh-delch-0.1.1.tgz` 安装终端命令 `dsh-delch`。
 3. 按工作区、时间及 ID 核对会话。输入 0 删除整个会话，输入 1 或更大的轮次会保留会话头和此前历史，删除选定轮次至末尾。回车取消。
 4. 逐个核对候选文件。只有手动输入完整路径才删除该文件。路径来自日志，可能指向用户原件，无法确认时回车保留。最后输入随机确认短语才写盘。不会经过废纸篓，没有自动备份。
 
 ## Cordis 插件
 
-在桌面配置使用的 profile 中安装本地 tgz 包，将模块 dsh-delch 加入该 profile 的 Cordis 插件列表，与 commands 服务共同加载。也可在已有 Cordis 宿主中使用 `import * as delch from 'dsh-delch'` 和 `ctx.plugin(delch)`。全局 npm 安装仅提供终端命令。插件提供 /delch 操作指引，永久删除由独立本地终端执行，不向模型注册删除工具。直接运行 CLI 无需更改宿主配置。
+在 Harness 插件管理器中选择 Git 仓库，输入 `https://github.com/Hedysx/dsh-delch`，安装并启用 0.1.1 或更高版本。0.1.0 缺少组合包声明，请勿用于插件管理器。启用后输入 `/delch` 查看离线删除指引。Git 仓库安装不会全局安装终端命令，仍需按上文使用 CLI。
 
 ## 范围和限制
 
