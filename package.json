@@ -1,0 +1,5 @@
+{
+  "name":"dsh-delch","version":"0.1.0","type":"module","main":"index.js",
+  "bin":{"dsh-delch":"cli.js"},"files":["cli.js","index.js","store.js"],
+  "engines":{"node":">=24"},"scripts":{"test":"node --test test.js"}
+}
