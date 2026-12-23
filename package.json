@@ -1,6 +1,6 @@
 {
   "name": "dsh-delch",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "type": "module",
   "main": "index.js",
   "bin": {
@@ -11,7 +11,8 @@
     "index.js",
     "store.js",
     "cordis.patch.yml",
-    "update.js"
+    "update.js",
+    "client.js"
   ],
   "engines": {
     "node": ">=24"
@@ -22,6 +23,21 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-api-remotes",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ]
     }
-  }
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "description": "会话清理与关联文件管理，支持离线删除和在线更新提醒"
 }

@@ -1,0 +1,127 @@
+// Harness rc.4 web module. All UI is mounted through declared slots.
+window.__ModuleLoader__.load({
+  id:'dsh-delch',
+  factory:require=>{
+    const React=require('react')
+    const h=React.createElement
+    const id='dsh-delch', current='0.1.3'
+    const repo='Hedysx/dsh-delch'
+    const button={font:'inherit',fontSize:13,color:'inherit',background:'transparent',border:'1px solid color-mix(in srgb,currentColor 22%,transparent)',borderRadius:8,padding:'6px 12px',cursor:'pointer'}
+    const highlight={...button,color:'light-dark(#854d0e,#ffbd52)',background:'#f59e0b18',borderColor:'#f59e0b55'}
+    function apply(ctx){
+      const listeners=new Set()
+      let state={phase:'idle'}, checked=0,controller,disposed=false
+      const set=value=>{
+        if(disposed)return
+        state=value
+        for(const fn of listeners)fn()
+      }
+      const subscribe=fn=>{listeners.add(fn);return ()=>listeners.delete(fn)}
+      const snapshot=()=>state
+      async function check(force=false){
+        if(disposed||['checking','installing','done'].includes(state.phase)||(!force&&Date.now()-checked<900000))return
+        controller=new AbortController()
+        const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(12000)])
+        const read=async path=>{
+          const r=await fetch('https://api.github.com/repos/'+repo+path,{signal,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'})
+          if(!r.ok)throw Error()
+          return r.json()
+        }
+        set({phase:'checking'})
+        try{
+          const {sha}=await read('/commits/main')
+          if(typeof sha!=='string'||!/^[a-f0-9]{40}$/.test(sha))throw Error()
+          const file=await read('/contents/package.json?ref='+sha)
+          if(file.encoding!=='base64'||file.content.length>90000)throw Error()
+          const p=JSON.parse(atob(file.content)),v=p.version
+          if(p.name!==id||typeof v!=='string'||!/^(0|[1-9]\d{0,8})(\.(0|[1-9]\d{0,8})){2}$/.test(v)||p.dsh?.bundle?.patch!=='./cordis.patch.yml')throw Error()
+          const delta=v.split('.').map((n,i)=>Number(n)-Number(current.split('.')[i])).find(n=>n!==0)
+          checked=Date.now()
+          set(delta>0?{phase:'available',v,sha,spec:'https://github.com/'+repo+'.git#'+sha}:{phase:'latest'})
+        }catch{
+          checked=Date.now()-840000
+          set({phase:'failed'})
+        }
+      }
+      async function install(target){
+        if(disposed||state!==target||target.phase!=='available')return
+        set({phase:'installing'})
+        try{
+          const manager=ctx.remote.pluginManager
+          const listing=await manager.listBundles({names:[id]})
+          const pkg=listing.ok&&listing.value.find(x=>x.name===id)
+          if(!pkg||pkg.version!==current)throw Error()
+          if(pkg.update!=='git'){
+            set({...target,phase:'migration'})
+            return
+          }
+          if(disposed)return
+          const answer=await manager.updateBundle(id,target.v,{spec:target.spec})
+          const result=answer.ok&&answer.value.result
+          if(!result||result.error||!['applied','restart-required'].includes(result.application))throw Error()
+          set({phase:'done',v:target.v})
+        }catch{set({phase:'lost'})}
+      }
+      function useVersion(){
+        const data=React.useSyncExternalStore(subscribe,snapshot)
+        React.useEffect(()=>{
+          check()
+          const timer=setInterval(()=>{if(!document.hidden)check()},900000)
+          return ()=>clearInterval(timer)
+        },[])
+        return data
+      }
+      function Badge(){
+        const s=useVersion()
+        return s.v&&s.phase!=='done'?h('span',{style:{...highlight,cursor:'default',fontSize:12,padding:'2px 8px',borderRadius:16}},'可更新'):null
+      }
+      function Actions({panel=false}){
+        const s=useVersion()
+        const [opened,open]=React.useState(null)
+        const dialog=React.useRef(null)
+        React.useEffect(()=>{
+          if(opened?.phase==='available'&&s.phase==='migration'&&opened.sha===s.sha)open(s)
+          if(opened===s&&dialog.current&&!dialog.current.open)dialog.current.showModal()
+        },[opened,s])
+        const labels={idle:'检查更新',checking:'检查中…',latest:'已是最新版 · 重新检查',failed:'检查失败 · 重试',installing:'正在更新…',lost:'请核对版本 · 重试',done:'已更新 · 请重启'}
+        const available=['migration','available'].includes(s.phase)
+        return h(React.Fragment,null,
+          h('button',{type:'button',style:available?highlight:button,disabled:['checking','installing','done'].includes(s.phase),
+            onClick:()=>available?open(s):check(true)},available?(panel?'新版本 ↑ v':'↻ 更新到 ')+s.v:labels[s.phase]),
+          opened===s&&available?h('dialog',{ref:dialog,onClose:()=>open(null),'aria-label':'更新会话清理',style:{color:'CanvasText',background:'Canvas',padding:24,border:'1px solid #8885',borderRadius:14,maxWidth:'min(420px,80vw)',overflowWrap:'anywhere'}},
+            h('strong',null,'会话清理 · v'+current+' → v'+s.v),
+            h('p',null,'来源 GitHub · '+repo+' · '+s.sha.slice(0,10)),
+            s.phase==='migration'?h('div',null,'当前安装来源不支持直接更新。请复制以下固定地址，在插件管理器中重新安装。',h('p',{style:{userSelect:'all'}},s.spec)):
+              h('p',null,'Harness 将替换当前插件，期间可能短暂停用。单独安装的终端工具不会更新。'),
+            h('button',{style:button,onClick:()=>dialog.current.close()},'关闭'),
+            s.phase==='available'?h('button',{style:{...highlight,marginLeft:10},onClick:()=>install(s)},'确认更新'):null):null)
+      }
+      function Panel(){
+        return h('main',{style:{padding:'48px 6%',overflow:'auto',height:'100%',boxSizing:'border-box'}},
+          h('header',{style:{display:'flex',alignItems:'center',gap:12,flexWrap:'wrap'}},
+            h('h2',{style:{margin:0}},'会话清理'),h('span',{style:{opacity:.65}},'v'+current),h(Actions,{panel:true})),
+          h('section',{style:{border:'1px solid #8884',borderRadius:14,padding:22,marginTop:26,maxWidth:680,lineHeight:1.7}},
+            h('strong',null,'离线删除会话与历史记录'),
+            h('p',null,'完全退出 Harness 后，在终端运行已安装的 dsh-delch。选择整个会话，或从指定轮次删到末尾。'),
+            h('p',null,'逐项核对关联文件。永久删除无法撤销，直接回车可保留候选文件。'),
+            h('code',{style:{userSelect:'all'}},'dsh-delch')))
+      }
+      const onlySelf=Component=>({subject})=>subject?.pkg?.name===id?h(Component):null
+      function Icon({size=18}){
+        return h('svg',{width:size,height:size,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.6,strokeLinecap:'round','aria-hidden':true},
+          h('path',{d:'M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7'}))
+      }
+      ctx.effect(function*(){
+        yield ()=>{disposed=true;controller?.abort();listeners.clear()}
+        for(const [name,options,component] of [
+          ['main',{key:id},Panel],
+          ['sidebar.panellist',{id,label:'会话清理',order:25},Icon],
+          ['plugins.detail.actions',{id},onlySelf(Actions)],
+          ['plugins.detail.badge',{id},onlySelf(Badge)]
+        ])yield ctx.slots.inject(name,()=>ctx.slots.register({name,...options},component))
+      },'delch update views')
+    }
+    return {inject:['slots','remote','remote.pluginManager'],apply}
+  },
+  meta:()=>({stylesheets:{}})
+})
