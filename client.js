@@ -4,7 +4,7 @@ window.__ModuleLoader__.load({
   factory:require=>{
     const React=require('react')
     const h=React.createElement
-    const id='dsh-delch', current='0.1.7'
+    const id='dsh-delch', current='0.1.8'
     const repo='Hedysx/dsh-delch'
     const button={font:'inherit',fontSize:13,color:'inherit',background:'transparent',border:'1px solid color-mix(in srgb,currentColor 22%,transparent)',borderRadius:8,padding:'6px 12px',cursor:'pointer'}
     const highlight={...button,color:'light-dark(#854d0e,#ffbd52)',background:'#f59e0b18',borderColor:'#f59e0b55'}
@@ -120,7 +120,7 @@ window.__ModuleLoader__.load({
             h('p',null,'确认后自动释放空闲会话。升级前已打开的会话可能需要重启一次。永久删除无法撤销。'),
             h('code',{style:{userSelect:'all'}},'dsh-delch')))
       }
-      const onlySelf=Component=>({subject})=>subject?.pkg?.name===id?h(Component):null
+      const gitDetail=Component=>({subject})=>subject?.pkg?.name===id&&subject.pkg.update==='git'?h(Component):null
       const pendingRefresh=new Map()
       function DeleteItem({sessionId,useMenuOpenState}){
         const [,setOpen]=useMenuOpenState()
@@ -163,8 +163,8 @@ window.__ModuleLoader__.load({
           ['main',{key:id},Panel],
           ['sidebar.workspaces.session.menu.item',{id:'delch-delete',order:900},DeleteItem],
           ['sidebar.panellist',{id,label:'会话清理',order:25},Icon],
-          ['plugins.detail.actions',{id},onlySelf(Actions)],
-          ['plugins.detail.badge',{id},onlySelf(Badge)]
+          ['plugins.detail.actions',{id},gitDetail(Actions)],
+          ['plugins.detail.badge',{id},gitDetail(Badge)]
         ])yield ctx.slots.inject(name,()=>ctx.slots.register({name,...options},component))
       },'delch update views')
     }

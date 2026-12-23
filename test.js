@@ -111,6 +111,14 @@ test('sidebar menu routes to the clicked session without accepting paths',async(
      remote:{session:{list:async()=>({ok:true,value:{items:[{sessionId:id,agentAvailable:true}]}})},
        commands:{execute:async(...args)=>{call=args;return {ok:true,value:{result:{kind:'success'}}}}}}
    })
+   for(const name of ['plugins.detail.actions','plugins.detail.badge']){
+     const render=(update,pkgName='dsh-delch')=>slots[name]({subject:{pkg:{name:pkgName,update}}})
+     assert.equal(render('registry'),null)
+     assert.equal(render(undefined),null)
+     assert.equal(render('git','other'),null)
+     assert.ok(render('git'))
+   }
+   assert.ok(slots['sidebar.panellist'])
    const item=slots['sidebar.workspaces.session.menu.item']({sessionId:id,displayTitle:'Greeting',useMenuOpenState:()=>[true,v=>opened=v]})
    assert.equal(item.text,'删除对话')
    const currentTarget={style:{}}
