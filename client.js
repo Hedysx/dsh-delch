@@ -4,7 +4,7 @@ window.__ModuleLoader__.load({
   factory:require=>{
     const React=require('react')
     const h=React.createElement
-    const id='dsh-delch', current='0.1.3'
+    const id='dsh-delch', current='0.1.4'
     const repo='Hedysx/dsh-delch'
     const button={font:'inherit',fontSize:13,color:'inherit',background:'transparent',border:'1px solid color-mix(in srgb,currentColor 22%,transparent)',borderRadius:8,padding:'6px 12px',cursor:'pointer'}
     const highlight={...button,color:'light-dark(#854d0e,#ffbd52)',background:'#f59e0b18',borderColor:'#f59e0b55'}
@@ -102,11 +102,32 @@ window.__ModuleLoader__.load({
             h('h2',{style:{margin:0}},'会话清理'),h('span',{style:{opacity:.65}},'v'+current),h(Actions,{panel:true})),
           h('section',{style:{border:'1px solid #8884',borderRadius:14,padding:22,marginTop:26,maxWidth:680,lineHeight:1.7}},
             h('strong',null,'离线删除会话与历史记录'),
-            h('p',null,'完全退出 Harness 后，在终端运行已安装的 dsh-delch。选择整个会话，或从指定轮次删到末尾。'),
-            h('p',null,'逐项核对关联文件。永久删除无法撤销，直接回车可保留候选文件。'),
+            h('p',null,'在左侧会话的 … 菜单点击「删除对话」，在本机窗口核对目标。选择整个会话，或从指定轮次删到末尾。'),
+            h('p',null,'若提示占用，请完全退出 Harness 再回到确认窗口。永久删除无法撤销。独立终端工具可选。'),
             h('code',{style:{userSelect:'all'}},'dsh-delch')))
       }
       const onlySelf=Component=>({subject})=>subject?.pkg?.name===id?h(Component):null
+      function DeleteItem({sessionId,displayTitle,useMenuOpenState}){
+        const [,setOpen]=useMenuOpenState()
+        async function start(){
+          setOpen(false)
+          const title=String(displayTitle||'未命名对话').replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu,' ').slice(0,80)
+          if(!window.confirm('确定要删除「'+title+'」吗？\n会话 ID：'+sessionId+'\n\n继续后可选择删除范围。最终删除后无法恢复。'))return
+          try{
+            const result=await ctx.remote.session.list({})
+            if(!result.ok)throw Error()
+            const rows=result.value.items
+            const target=rows.find(x=>x.sessionId===sessionId)
+            if(!target||target.running){window.alert('请先停止该对话的任务，刷新后再试。');return}
+            const execute=()=>ctx.remote.commands.execute(sessionId,'/delch-delete',[])
+            const answer=target.agentAvailable?await execute():
+              await ctx.sessions.using(sessionId,{source:'commandCatalog'},execute)
+            if(!answer.ok||answer.value?.result?.kind!=='success')throw Error()
+          }catch{window.alert('未能打开删除窗口，请确认会话已加载且有命令权限。')}
+        }
+        return h('button',{type:'button',role:'menuitem',onClick:start,
+          style:{...button,color:'light-dark(#b42318,#ff7875)',width:'100%',textAlign:'left',border:0}},'删除对话')
+      }
       function Icon({size=18}){
         return h('svg',{width:size,height:size,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.6,strokeLinecap:'round','aria-hidden':true},
           h('path',{d:'M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7'}))
@@ -115,13 +136,14 @@ window.__ModuleLoader__.load({
         yield ()=>{disposed=true;controller?.abort();listeners.clear()}
         for(const [name,options,component] of [
           ['main',{key:id},Panel],
+          ['sidebar.workspaces.session.menu.item',{id:'delch-delete',order:900},DeleteItem],
           ['sidebar.panellist',{id,label:'会话清理',order:25},Icon],
           ['plugins.detail.actions',{id},onlySelf(Actions)],
           ['plugins.detail.badge',{id},onlySelf(Badge)]
         ])yield ctx.slots.inject(name,()=>ctx.slots.register({name,...options},component))
       },'delch update views')
     }
-    return {inject:['slots','remote','remote.pluginManager'],apply}
+    return {inject:['slots','remote','remote.pluginManager','sessions','remote.session','remote.commands'],apply}
   },
   meta:()=>({stylesheets:{}})
 })

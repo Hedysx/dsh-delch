@@ -58,3 +58,95 @@ test('command has no write action',async()=>{
  apply({effect:f=>[...f()],commands:{register:c=>cmd=c}})
  assert.equal((await cmd.handler({rawInput:'delete'})).kind,'success')
 })
+
+import {deleteFlow} from './delete-flow.js'
+import {requestDelete} from './launch.js'
+function flow(root,ask){
+ return deleteFlow({root,id:scan(root)[0].id,lock:tryLockExclusive,ask,validate:()=>{}})
+}
+test('menu removes only confirmed session and selected attachment',async t=>{
+ const {root,obj}=fixture(t)
+ const prompts=[]
+ assert(await flow(root,(mode)=>{prompts.push(mode);return mode==='range'?'0':true}))
+ assert.deepEqual(prompts,['range','attachment','confirm'])
+ assert.equal(scan(root).length,0)
+ assert.equal(fs.existsSync(obj),false)
+})
+test('menu cancellation leaves session and attachment intact',async t=>{
+ const {root,obj}=fixture(t)
+ const before=scan(root)[0].stamp
+ assert.equal(await flow(root,mode=>mode==='range'?'0':mode!=='confirm'),false)
+ assert.equal(scan(root)[0].stamp,before)
+ assert(fs.existsSync(obj))
+})
+test('menu removes second turn only, retains attachment by default',async t=>{
+ const {root,obj}=fixture(t)
+ await flow(root,mode=>mode==='range'?'2':mode==='confirm')
+ assert.equal(scan(root)[0].starts.length,1)
+ assert(fs.existsSync(obj))
+})
+test('busy session must unlock and be confirmed again',async t=>{
+ const {root}=fixture(t)
+ const fd=fs.openSync(scan(root)[0].lock,'r+')
+ await tryLockExclusive(fd)
+ try{
+  await assert.rejects(flow(root,mode=>mode==='busy'),/占用/)
+  assert.equal(scan(root).length,1)
+ }finally{fs.closeSync(fd)}
+})
+test('menu rejects invalid input and launch paths',async t=>{
+ const {root}=fixture(t)
+ await assert.rejects(flow(root,()=>''));assert.equal(scan(root).length,1)
+ assert.equal((await requestDelete({rawInput:'../other'})).kind,'error')
+})
+test('sidebar menu routes to the clicked session without accepting paths',async()=>{
+ let plugin,opened=true,call
+ const id='session-'+randomUUID()
+ const slots={}
+ globalThis.window={__ModuleLoader__:{load:m=>{plugin=m.factory(()=>({createElement:(tag,props,text)=>({tag,props,text})}))}}}
+ try{
+   await import('./client.js')
+   plugin.apply({
+     effect:f=>[...f()],slots:{inject:(name,f)=>f(),register:(o,c)=>{slots[o.name]=c}},
+     remote:{session:{list:async()=>({ok:true,value:{items:[{sessionId:id,agentAvailable:true}]}})},
+       commands:{execute:async(...args)=>{call=args;return {ok:true,value:{result:{kind:'success'}}}}}}
+   })
+   const item=slots['sidebar.workspaces.session.menu.item']({sessionId:id,displayTitle:'Greeting',useMenuOpenState:()=>[true,v=>opened=v]})
+   assert.equal(item.text,'删除对话')
+   let prompt
+   window.confirm=text=>{prompt=text;return false}
+   await item.props.onClick()
+   assert.equal(opened,false)
+   assert.equal(call,undefined)
+   assert(prompt.includes('Greeting')&&prompt.includes(id)&&prompt.includes('无法恢复'))
+   window.confirm=()=>true
+   await item.props.onClick()
+   assert.deepEqual(call,[id,'/delch-delete',[]])
+   assert.equal((await requestDelete({agent:{session:{id}},rawInput:' session-'+randomUUID()})).kind,'error')
+ }finally{delete globalThis.window}
+})
+test('packaged macOS helper removes a synthetic session with simulated dialog answers',async t=>{
+ const {root}=fixture(t)
+ const home=root+'/home'
+ fs.mkdirSync(home)
+ fs.renameSync(root+'/sessions',root+'/tmp-sessions')
+ fs.mkdirSync(home+'/.dsh')
+ fs.renameSync(root+'/tmp-sessions',home+'/.dsh/sessions')
+ const dir=root+'/package'
+ const {execFileSync}=await import('node:child_process')
+ const version=require(process.cwd()+'/package.json').version
+ execFileSync('tar',['-xzf','dsh-delch-'+version+'.tgz','-C',root])
+ fs.writeFileSync(root+'/mock.cjs',`
+const cp=require('node:child_process'),fs=require('node:fs')
+const util=require('node:util')
+cp.execFile=(cmd,args,opts,cb)=>{
+ if(cmd!=='/usr/bin/osascript')throw Error('unexpected')
+ fs.appendFileSync(process.env.HOME+'/steps',args[2]+' ')
+ cb(null,{stdout:args[2]==='range'?'input:0':'ok'})
+}
+require('node:module').syncBuiltinESMExports()`)
+ const target=scan(home+'/.dsh')[0]
+ execFileSync(process.execPath,['--require',root+'/mock.cjs',dir+'/delete-helper.js',target.id],{env:{HOME:home,PATH:'/usr/bin:/bin'},timeout:5000})
+ assert.equal(fs.readFileSync(home+'/steps','utf8'),'range confirm notice ')
+ assert.equal(scan(home+'/.dsh').length,0)
+})

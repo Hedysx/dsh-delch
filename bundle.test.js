@@ -30,5 +30,6 @@ test('rc.4 loads the packaged bundle and registers /delch',async t=>{
   ctx.plugin(await import(createRequire(join(dir,'package.json')).resolve(loaded[0].insert[0].name)))
   await new Promise(resolve=>setImmediate(resolve))
   assert(ctx.commands.list({ctx}).some(c=>c.name==='delch-update'))
+  assert(ctx.commands.list({ctx}).some(c=>c.name==='delch-delete'))
   assert(ctx.commands.list({ctx}).some(c=>c.name==='delch'))
 })
