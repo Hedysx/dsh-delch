@@ -39,3 +39,22 @@ test('no downgrade or arbitrary target',async()=>{
  assert.equal((await run('https://example.org')).kind,'error')
  assert.equal(calls.length,0)
 })
+test('npm update uses host registry and never queries GitHub',async()=>{
+ const version=createRequire(import.meta.url)('./package.json').version
+ let calls=[],github=0
+ const manager={
+   listBundles:async()=>[{version,update:'registry'}],
+   listVersions:async()=>({status:'listed',installed:version,registry:'https://registry.npmmirror.com',versions:[
+    {version:'3.0.0',bundle:true,tags:['latest'],incompatible:{}},
+    {version:'2.0.0',bundle:true,tags:['latest']}]}),
+   updateBundle:async(...args)=>{calls.push(args);return {result:{application:'applied'}}}
+ }
+ const cmd=updater(()=>manager,async()=>{github++;throw Error()})
+ const run={agent:{},signal:new AbortController().signal,rawInput:''}
+ const preview=await cmd(run)
+ assert.equal(calls.length,0)
+ const code=preview.text.match(/delch-update ([a-f0-9]{12})/)[1]
+ await cmd({...run,rawInput:code})
+ assert.deepEqual(calls,[['dsh-delch','2.0.0',{registry:'https://registry.npmmirror.com'}]])
+ assert.equal(github,0)
+})

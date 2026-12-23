@@ -4,7 +4,7 @@ window.__ModuleLoader__.load({
   factory:require=>{
     const React=require('react')
     const h=React.createElement
-    const id='dsh-delch', current='0.1.4'
+    const id='dsh-delch', current='0.1.5'
     const repo='Hedysx/dsh-delch'
     const button={font:'inherit',fontSize:13,color:'inherit',background:'transparent',border:'1px solid color-mix(in srgb,currentColor 22%,transparent)',borderRadius:8,padding:'6px 12px',cursor:'pointer'}
     const highlight={...button,color:'light-dark(#854d0e,#ffbd52)',background:'#f59e0b18',borderColor:'#f59e0b55'}
@@ -29,6 +29,19 @@ window.__ModuleLoader__.load({
         }
         set({phase:'checking'})
         try{
+          const manager=ctx.remote.pluginManager
+          const listing=await manager.listBundles({names:[id]})
+          const pkg=listing.ok&&listing.value.find(x=>x.name===id)
+          if(!pkg||pkg.version!==current)throw Error()
+          if(pkg.update==='registry'){
+            const response=await manager.listVersions(id,{})
+            const list=response.ok&&response.value
+            if(list.status!=='listed'||list.installed!==current)throw Error()
+            const candidate=list.versions.find(x=>x.bundle&&!x.incompatible&&!x.prerelease&&!x.deprecated&&x.tags.includes('latest'))
+            checked=Date.now()
+            set(candidate?{phase:'available',v:candidate.version,registry:list.registry,source:'registry'}:{phase:'latest'})
+            return
+          }
           const {sha}=await read('/commits/main')
           if(typeof sha!=='string'||!/^[a-f0-9]{40}$/.test(sha))throw Error()
           const file=await read('/contents/package.json?ref='+sha)
@@ -51,12 +64,13 @@ window.__ModuleLoader__.load({
           const listing=await manager.listBundles({names:[id]})
           const pkg=listing.ok&&listing.value.find(x=>x.name===id)
           if(!pkg||pkg.version!==current)throw Error()
-          if(pkg.update!=='git'){
+          if(target.source==='registry'&&pkg.update!=='registry')throw Error()
+          if(!target.source&&pkg.update!=='git'){
             set({...target,phase:'migration'})
             return
           }
           if(disposed)return
-          const answer=await manager.updateBundle(id,target.v,{spec:target.spec})
+          const answer=await manager.updateBundle(id,target.v,target.source==='registry'?{registry:target.registry}:{spec:target.spec})
           const result=answer.ok&&answer.value.result
           if(!result||result.error||!['applied','restart-required'].includes(result.application))throw Error()
           set({phase:'done',v:target.v})
@@ -90,7 +104,7 @@ window.__ModuleLoader__.load({
             onClick:()=>available?open(s):check(true)},available?(panel?'新版本 ↑ v':'↻ 更新到 ')+s.v:labels[s.phase]),
           opened===s&&available?h('dialog',{ref:dialog,onClose:()=>open(null),'aria-label':'更新会话清理',style:{color:'CanvasText',background:'Canvas',padding:24,border:'1px solid #8885',borderRadius:14,maxWidth:'min(420px,80vw)',overflowWrap:'anywhere'}},
             h('strong',null,'会话清理 · v'+current+' → v'+s.v),
-            h('p',null,'来源 GitHub · '+repo+' · '+s.sha.slice(0,10)),
+            h('p',null,s.source==='registry'?'来源 npm · dsh-delch':'来源 GitHub · '+repo+' · '+s.sha.slice(0,10)),
             s.phase==='migration'?h('div',null,'当前安装来源不支持直接更新。请复制以下固定地址，在插件管理器中重新安装。',h('p',{style:{userSelect:'all'}},s.spec)):
               h('p',null,'Harness 将替换当前插件，期间可能短暂停用。单独安装的终端工具不会更新。'),
             h('button',{style:button,onClick:()=>dialog.current.close()},'关闭'),
