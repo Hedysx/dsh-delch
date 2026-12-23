@@ -5,7 +5,7 @@ export const validId=id=>typeof id==='string'&&/^(session-)?[a-f0-9]{8}-(?:[a-f0
 const clean=x=>String(x).replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu,' ').slice(0,100)
 function summary(a){
   const title=a.rows.findLast(r=>r.type==='session/title')?.data?.title
-  return [clean(title||'未命名对话'),a.id,'共 '+a.starts.length+' 轮'].join('\n')
+  return '删除「'+clean(title||'未命名对话')+'」？'
 }
 async function available(a,lock){
   const fd=openSync(a.lock,constants.O_RDWR|constants.O_NOFOLLOW)
@@ -25,8 +25,7 @@ export async function deleteFlow({root,id,lock,ask,validate,release}){
   const attachment=f=>f.optional&&f.path.startsWith(root+'/attachments/v1/objects/')
   const whole=plan(all,a,0)
   const count=whole.files.filter(attachment).length
-  const answer=await ask('confirm',summary(a)+'\n工作区文件保留。删除无法撤销。'+
-    (count?'\n可选同时删除范围内未发现复用的附件（最多 '+count+' 个，可能有外部引用）。':''),count)
+  const answer=await ask('confirm',summary(a),count)
   if(!answer)return false
   const {choice,include}=answer
   check(typeof choice==='string'&&/^(0|[1-9]\d*)$/.test(choice)&&typeof include==='boolean')

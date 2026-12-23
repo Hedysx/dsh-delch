@@ -13,8 +13,10 @@ const script=`on run argv
     if modeName is "confirm" then
       set optionsList to {"取消", "删除"}
       if (item 3 of argv) is "yes" then set optionsList to {"取消", "连同附件删除", "删除"}
-      set answer to display dialog msg & return & return & "0 删除整个对话，输入轮次则从该轮删到末尾。「删除」保留附件。" default answer "0" buttons optionsList default button "取消" cancel button "取消" with title "删除对话" with icon caution
-      return (button returned of answer) & ":" & (text returned of answer)
+      set detail to "删除后无法恢复。"
+      if (item 3 of argv) is "yes" then set detail to "删除后无法恢复。「删除」保留附件。"
+      set answer to display alert msg message detail as informational buttons optionsList default button "取消" cancel button "取消"
+      return button returned of answer
     else
       display dialog msg buttons {"知道了"} default button "知道了" with title "会话清理"
     end if
@@ -28,9 +30,9 @@ async function ask(mode,text,count){
   const value=stdout.trim()
   if(value==='cancel')throw Error('cancel')
   if(mode==='confirm'){
-    const match=/^(删除|连同附件删除):(0|[1-9]\d*)$/.exec(value)
-    check(match)
-    return {choice:match[2],include:match[1]==='连同附件删除'}
+    if(value==='删除')return {choice:'0',include:false}
+    if(value==='连同附件删除'&&count>0)return {choice:'0',include:true}
+    return false
   }
   return value==='ok'
 }

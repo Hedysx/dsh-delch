@@ -66,8 +66,11 @@ test('rc.4 executes the real delete command on an open writer with simulated con
  const steps=[]
  cp.execFile=(cmd,args,opts,cb)=>{
    assert.equal(cmd,'/usr/bin/osascript')
+   assert.match(args[1],/display alert msg/)
+   assert.doesNotMatch(args[1],/default answer|with icon caution/)
+   assert.doesNotMatch(args[3],/session-|轮次|共 .*轮/)
    steps.push(args[2])
-   cb(null,{stdout:args[2]==='confirm'?'删除:0':'ok'})
+   cb(null,{stdout:args[2]==='confirm'?'删除':'ok'})
  }
  sync()
  t.after(()=>{cp.execFile=original;sync()})

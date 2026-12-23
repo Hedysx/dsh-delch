@@ -149,7 +149,7 @@ const util=require('node:util')
 cp.execFile=(cmd,args,opts,cb)=>{
  if(cmd!=='/usr/bin/osascript')throw Error('unexpected')
  fs.appendFileSync(process.env.HOME+'/steps',args[2]+' ')
- cb(null,{stdout:args[2]==='confirm'?'删除:0':'ok'})
+ cb(null,{stdout:args[2]==='confirm'?'删除':'ok'})
 }
 require('node:module').syncBuiltinESMExports()`)
  const target=scan(home+'/.dsh')[0]
