@@ -1,12 +1,20 @@
+import {trackAgents} from './lifecycle.js'
 import {requestDelete} from './launch.js'
 import {updater} from './update.js'
 export const name = 'delch'
 export const inject = ['commands']
 export function apply(ctx) {
+  let tracker
+  ctx.inject?.(['agents'],scope=>{
+    scope.effect(()=>{
+      tracker=trackAgents(scope.agents)
+      return tracker.stop
+    },'delch session handles')
+  })
   ctx.effect(function* () {
     yield ctx.commands.register({
       definitionId:'dsh-delch-delete',name:'delch-delete',recordInput:false,
-      description:'打开本机会话删除确认窗口',handler:requestDelete
+      description:'打开本机会话删除确认窗口',handler:invocation=>requestDelete(invocation,tracker)
     })
     yield ctx.commands.register({
       definitionId:'dsh-delch-update',name:'delch-update',

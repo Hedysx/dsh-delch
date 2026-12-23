@@ -13,7 +13,7 @@ async function available(a,lock){
   catch(e){if(['EAGAIN','EWOULDBLOCK'].includes(e.code))return false;throw e}
   finally{closeSync(fd)}
 }
-export async function deleteFlow({root,id,lock,ask,validate}){
+export async function deleteFlow({root,id,lock,ask,validate,release}){
   check(validId(id))
   const read=()=>{
     const all=scan(root),a=all.find(item=>item.id===id)
@@ -21,7 +21,7 @@ export async function deleteFlow({root,id,lock,ask,validate}){
     return {all,a}
   }
   let {all,a}=read()
-  if(!await available(a,lock)){
+  if(!release&&!await available(a,lock)){
     if(!await ask('busy',summary(a)))return false
     ;({all,a}=read())
     if(!await available(a,lock))throw Error('会话仍被占用，未删除。')
@@ -40,6 +40,16 @@ export async function deleteFlow({root,id,lock,ask,validate}){
   }
   const scope=p.cut?'从第 '+choice+' 轮删除至末尾':'删除整个会话'
   if(!await ask('confirm',summary(a)+'\n'+scope+'\n删除附件 '+selected.size+' 个。保留工作区文件。\n无法撤销。'))return false
-  await commit(p,selected,lock)
+  if(release){
+    // Reject changed data before closing, then recheck after the writer drains.
+    check(read().a.stamp===a.stamp)
+    await release(a)
+    const next=read()
+    check(next.a.path===a.path&&next.a.raw===a.raw)
+    const fresh=plan(next.all,next.a,Number(choice))
+    check(fresh.cut===p.cut&&JSON.stringify(fresh.files.filter(f=>f.optional))===
+      JSON.stringify(p.files.filter(f=>f.optional)))
+    await commit(fresh,selected,lock)
+  }else await commit(p,selected,lock)
   return true
 }

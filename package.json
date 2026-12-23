@@ -1,6 +1,6 @@
 {
   "name": "dsh-delch",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "type": "module",
   "main": "index.js",
   "bin": {
@@ -15,13 +15,15 @@
     "client.js",
     "delete-helper.js",
     "delete-flow.js",
-    "launch.js"
+    "launch.js",
+    "dialog.js",
+    "lifecycle.js"
   ],
   "engines": {
     "node": ">=24"
   },
   "scripts": {
-    "test": "node --test test.js bundle.test.js update.test.js"
+    "test": "node --test test.js bundle.test.js update.test.js live.test.js"
   },
   "dsh": {
     "bundle": {

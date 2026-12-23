@@ -4,7 +4,7 @@ window.__ModuleLoader__.load({
   factory:require=>{
     const React=require('react')
     const h=React.createElement
-    const id='dsh-delch', current='0.1.5'
+    const id='dsh-delch', current='0.1.6'
     const repo='Hedysx/dsh-delch'
     const button={font:'inherit',fontSize:13,color:'inherit',background:'transparent',border:'1px solid color-mix(in srgb,currentColor 22%,transparent)',borderRadius:8,padding:'6px 12px',cursor:'pointer'}
     const highlight={...button,color:'light-dark(#854d0e,#ffbd52)',background:'#f59e0b18',borderColor:'#f59e0b55'}
@@ -117,10 +117,11 @@ window.__ModuleLoader__.load({
           h('section',{style:{border:'1px solid #8884',borderRadius:14,padding:22,marginTop:26,maxWidth:680,lineHeight:1.7}},
             h('strong',null,'离线删除会话与历史记录'),
             h('p',null,'在左侧会话的 … 菜单点击「删除对话」，在本机窗口核对目标。选择整个会话，或从指定轮次删到末尾。'),
-            h('p',null,'若提示占用，请完全退出 Harness 再回到确认窗口。永久删除无法撤销。独立终端工具可选。'),
+            h('p',null,'确认后自动释放空闲会话。升级前已打开的会话可能需要重启一次。永久删除无法撤销。'),
             h('code',{style:{userSelect:'all'}},'dsh-delch')))
       }
       const onlySelf=Component=>({subject})=>subject?.pkg?.name===id?h(Component):null
+      const pendingRefresh=new Map()
       function DeleteItem({sessionId,displayTitle,useMenuOpenState}){
         const [,setOpen]=useMenuOpenState()
         async function start(){
@@ -133,6 +134,7 @@ window.__ModuleLoader__.load({
             const rows=result.value.items
             const target=rows.find(x=>x.sessionId===sessionId)
             if(!target||target.running){window.alert('请先停止该对话的任务，刷新后再试。');return}
+            pendingRefresh.set(sessionId,Date.now()+1800000)
             const execute=()=>ctx.remote.commands.execute(sessionId,'/delch-delete',[])
             const answer=target.agentAvailable?await execute():
               await ctx.sessions.using(sessionId,{source:'commandCatalog'},execute)
@@ -148,6 +150,13 @@ window.__ModuleLoader__.load({
       }
       ctx.effect(function*(){
         yield ()=>{disposed=true;controller?.abort();listeners.clear()}
+        if(ctx.remote?.$on)yield ctx.remote.$on('api-session/removed',sessionId=>{
+          const until=pendingRefresh.get(sessionId)
+          pendingRefresh.delete(sessionId)
+          if(until>Date.now())setTimeout(()=>{
+            if(!disposed)void ctx.sessions.refresh().catch(()=>{})
+          },1000)
+        })
         for(const [name,options,component] of [
           ['main',{key:id},Panel],
           ['sidebar.workspaces.session.menu.item',{id:'delch-delete',order:900},DeleteItem],

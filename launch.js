@@ -1,13 +1,24 @@
+import {runDeletion} from './dialog.js'
 import {spawn} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 import {validId} from './delete-flow.js'
 let active=false
-export async function requestDelete({rawInput,signal,agent}){
+export async function requestDelete({rawInput,signal,agent},tracker){
   const id=agent?.session?.id
   if(rawInput.trim()||active||signal?.aborted||process.platform!=='darwin'||!validId(id))
     return {kind:'error',text:'请从会话菜单发起删除，并先关闭已有的清理窗口。'}
   active=true
   try{
+    const release=tracker?.forAgent(agent)
+    if(release){
+      // Allow commands.execute to append command/done before closing the writer.
+      setImmediate(async()=>{
+        try{
+          await runDeletion(id,release,()=>agent.ctx.sessions.flush(agent.session))
+        }finally{active=false}
+      })
+      return {kind:'success',text:'请核对删除范围。最终确认后将关闭并清理此会话。'}
+    }
     const child=spawn(process.execPath,[fileURLToPath(new URL('./delete-helper.js',import.meta.url)),id],{
       cwd:'/',detached:true,stdio:'ignore',env:{HOME:process.env.HOME,PATH:'/usr/bin:/bin',ELECTRON_RUN_AS_NODE:'1'}
     })
