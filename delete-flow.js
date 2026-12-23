@@ -20,26 +20,19 @@ export async function deleteFlow({root,id,lock,ask,validate,release}){
     check(a)
     return {all,a}
   }
-  let {all,a}=read()
-  if(!release&&!await available(a,lock)){
-    if(!await ask('busy',summary(a)))return false
-    ;({all,a}=read())
-    if(!await available(a,lock))throw Error('会话仍被占用，未删除。')
-  }
-  const choice=await ask('range',summary(a))
-  if(choice===null)return false
-  check(/^(0|[1-9]\d*)$/.test(choice))
-  const p=plan(all,a,Number(choice))
+  const {all,a}=read()
+  if(!release&&!await available(a,lock))throw Error('会话仍被占用，未删除。请停止任务或重启 Harness 后重试。')
+  const attachment=f=>f.optional&&f.path.startsWith(root+'/attachments/v1/objects/')
+  const whole=plan(all,a,0)
+  const count=whole.files.filter(attachment).length
+  const answer=await ask('confirm',summary(a)+'\n工作区文件保留。删除无法撤销。'+
+    (count?'\n可选同时删除范围内未发现复用的附件（最多 '+count+' 个，可能有外部引用）。':''),count)
+  if(!answer)return false
+  const {choice,include}=answer
+  check(typeof choice==='string'&&/^(0|[1-9]\d*)$/.test(choice)&&typeof include==='boolean')
+  const p=choice==='0'?whole:plan(all,a,Number(choice))
   if(p.cut)validate(a,p.cut)
-  const selected=new Set()
-  for(const file of p.files){
-    if(!file.optional)continue
-    // Never offer project files in this dialog. Log paths do not prove ownership.
-    if(!file.path.startsWith(root+'/attachments/v1/objects/'))continue
-    if(await ask('attachment',file.path))selected.add(file.path)
-  }
-  const scope=p.cut?'从第 '+choice+' 轮删除至末尾':'删除整个会话'
-  if(!await ask('confirm',summary(a)+'\n'+scope+'\n删除附件 '+selected.size+' 个。保留工作区文件。\n无法撤销。'))return false
+  const selected=new Set(include?p.files.filter(attachment).map(f=>f.path):[])
   if(release){
     // Reject changed data before closing, then recheck after the writer drains.
     check(read().a.stamp===a.stamp)

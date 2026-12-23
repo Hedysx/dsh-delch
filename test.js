@@ -67,21 +67,21 @@ function flow(root,ask){
 test('menu removes only confirmed session and selected attachment',async t=>{
  const {root,obj}=fixture(t)
  const prompts=[]
- assert(await flow(root,(mode)=>{prompts.push(mode);return mode==='range'?'0':true}))
- assert.deepEqual(prompts,['range','attachment','confirm'])
+ assert(await flow(root,(mode)=>{prompts.push(mode);return {choice:'0',include:true}}))
+ assert.deepEqual(prompts,['confirm'])
  assert.equal(scan(root).length,0)
  assert.equal(fs.existsSync(obj),false)
 })
 test('menu cancellation leaves session and attachment intact',async t=>{
  const {root,obj}=fixture(t)
  const before=scan(root)[0].stamp
- assert.equal(await flow(root,mode=>mode==='range'?'0':mode!=='confirm'),false)
+ assert.equal(await flow(root,()=>false),false)
  assert.equal(scan(root)[0].stamp,before)
  assert(fs.existsSync(obj))
 })
 test('menu removes second turn only, retains attachment by default',async t=>{
  const {root,obj}=fixture(t)
- await flow(root,mode=>mode==='range'?'2':mode==='confirm')
+ await flow(root,()=>({choice:'2',include:false}))
  assert.equal(scan(root)[0].starts.length,1)
  assert(fs.existsSync(obj))
 })
@@ -96,14 +96,14 @@ test('busy session must unlock and be confirmed again',async t=>{
 })
 test('menu rejects invalid input and launch paths',async t=>{
  const {root}=fixture(t)
- await assert.rejects(flow(root,()=>''));assert.equal(scan(root).length,1)
+ await assert.rejects(flow(root,()=>({choice:'',include:false})));assert.equal(scan(root).length,1)
  assert.equal((await requestDelete({rawInput:'../other'})).kind,'error')
 })
 test('sidebar menu routes to the clicked session without accepting paths',async()=>{
  let plugin,opened=true,call
  const id='session-'+randomUUID()
  const slots={}
- globalThis.window={__ModuleLoader__:{load:m=>{plugin=m.factory(()=>({createElement:(tag,props,text)=>({tag,props,text})}))}}}
+ globalThis.window={__ModuleLoader__:{load:m=>{plugin=m.factory(()=>({createElement:(tag,props,...children)=>({tag,props,text:children.at(-1)})}))}}}
  try{
    await import('./client.js')
    plugin.apply({
@@ -113,14 +113,13 @@ test('sidebar menu routes to the clicked session without accepting paths',async(
    })
    const item=slots['sidebar.workspaces.session.menu.item']({sessionId:id,displayTitle:'Greeting',useMenuOpenState:()=>[true,v=>opened=v]})
    assert.equal(item.text,'删除对话')
-   let prompt
-   window.confirm=text=>{prompt=text;return false}
+   const currentTarget={style:{}}
+   item.props.onMouseEnter({currentTarget})
+   assert.match(currentTarget.style.backgroundColor,/rgba/)
+   item.props.onMouseLeave({currentTarget})
+   assert.equal(currentTarget.style.backgroundColor,'transparent')
    await item.props.onClick()
    assert.equal(opened,false)
-   assert.equal(call,undefined)
-   assert(prompt.includes('Greeting')&&prompt.includes(id)&&prompt.includes('无法恢复'))
-   window.confirm=()=>true
-   await item.props.onClick()
    assert.deepEqual(call,[id,'/delch-delete',[]])
    assert.equal((await requestDelete({agent:{session:{id}},rawInput:' session-'+randomUUID()})).kind,'error')
  }finally{delete globalThis.window}
@@ -142,11 +141,11 @@ const util=require('node:util')
 cp.execFile=(cmd,args,opts,cb)=>{
  if(cmd!=='/usr/bin/osascript')throw Error('unexpected')
  fs.appendFileSync(process.env.HOME+'/steps',args[2]+' ')
- cb(null,{stdout:args[2]==='range'?'input:0':'ok'})
+ cb(null,{stdout:args[2]==='confirm'?'删除:0':'ok'})
 }
 require('node:module').syncBuiltinESMExports()`)
  const target=scan(home+'/.dsh')[0]
  execFileSync(process.execPath,['--require',root+'/mock.cjs',dir+'/delete-helper.js',target.id],{env:{HOME:home,PATH:'/usr/bin:/bin'},timeout:5000})
- assert.equal(fs.readFileSync(home+'/steps','utf8'),'range confirm notice ')
+ assert.equal(fs.readFileSync(home+'/steps','utf8'),'confirm ')
  assert.equal(scan(home+'/.dsh').length,0)
 })

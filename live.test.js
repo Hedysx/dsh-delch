@@ -39,13 +39,13 @@ test('release one rc.4 writer without quitting the host',async t=>{
  const release=tracker.forAgent(resumed.agent)
  assert(release)
  const {tryLockExclusive:lock}=r('@deepseek-ai/node-addon-system/flock')
- const opts={root,id,lock,release,ask:mode=>mode==='range'?'0':mode==='confirm'}
- assert.equal(await deleteFlow({...opts,ask:mode=>mode==='range'?'0':false}),false)
+ const opts={root,id,lock,release,ask:()=>({choice:'0',include:false})}
+ assert.equal(await deleteFlow({...opts,ask:()=>false}),false)
  assert(ctx.agents.get(id))
  await assert.rejects(deleteFlow({...opts,ask:mode=>{
-   if(mode==='range')return '0'
+
    resumed.agent.session.append('session/title',{title:'changed',source:'user'})
-   return true
+   return {choice:'0',include:false}
  }}))
  assert(ctx.agents.get(id))
  assert(await resumed.agent.ctx.sessions.flush(resumed.agent.session))
@@ -67,7 +67,7 @@ test('rc.4 executes the real delete command on an open writer with simulated con
  cp.execFile=(cmd,args,opts,cb)=>{
    assert.equal(cmd,'/usr/bin/osascript')
    steps.push(args[2])
-   cb(null,{stdout:args[2]==='range'?'input:0':'ok'})
+   cb(null,{stdout:args[2]==='confirm'?'删除:0':'ok'})
  }
  sync()
  t.after(()=>{cp.execFile=original;sync()})
@@ -82,9 +82,9 @@ test('rc.4 executes the real delete command on an open writer with simulated con
  const handle=await ctx.agents.create({sessionId:id,meta:{cwd:root},agentOptions:{maxTokens:100}})
  t.after(()=>handle.dispose())
  const answer=await ctx.commands.execute(handle.agent,'/delch-delete',[],new AbortController().signal)
- assert.match(answer.result.text,/最终确认/)
- for(let i=0;i<100&&!steps.includes('notice');i++)await delay(20)
- assert.deepEqual(steps,['range','confirm','notice'])
+ assert.match(answer.result.text,/确认/)
+ for(let i=0;i<100&&(!steps.length||scan(root+'/.dsh').length);i++)await delay(20)
+ assert.deepEqual(steps,['confirm'])
  assert.equal(ctx.agents.get(id),undefined)
  assert.equal(scan(root+'/.dsh').length,0)
 })

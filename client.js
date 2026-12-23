@@ -4,7 +4,7 @@ window.__ModuleLoader__.load({
   factory:require=>{
     const React=require('react')
     const h=React.createElement
-    const id='dsh-delch', current='0.1.6'
+    const id='dsh-delch', current='0.1.7'
     const repo='Hedysx/dsh-delch'
     const button={font:'inherit',fontSize:13,color:'inherit',background:'transparent',border:'1px solid color-mix(in srgb,currentColor 22%,transparent)',borderRadius:8,padding:'6px 12px',cursor:'pointer'}
     const highlight={...button,color:'light-dark(#854d0e,#ffbd52)',background:'#f59e0b18',borderColor:'#f59e0b55'}
@@ -122,12 +122,10 @@ window.__ModuleLoader__.load({
       }
       const onlySelf=Component=>({subject})=>subject?.pkg?.name===id?h(Component):null
       const pendingRefresh=new Map()
-      function DeleteItem({sessionId,displayTitle,useMenuOpenState}){
+      function DeleteItem({sessionId,useMenuOpenState}){
         const [,setOpen]=useMenuOpenState()
         async function start(){
           setOpen(false)
-          const title=String(displayTitle||'未命名对话').replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu,' ').slice(0,80)
-          if(!window.confirm('确定要删除「'+title+'」吗？\n会话 ID：'+sessionId+'\n\n继续后可选择删除范围。最终删除后无法恢复。'))return
           try{
             const result=await ctx.remote.session.list({})
             if(!result.ok)throw Error()
@@ -142,7 +140,11 @@ window.__ModuleLoader__.load({
           }catch{window.alert('未能打开删除窗口，请确认会话已加载且有命令权限。')}
         }
         return h('button',{type:'button',role:'menuitem',onClick:start,
-          style:{...button,color:'light-dark(#b42318,#ff7875)',width:'100%',textAlign:'left',border:0}},'删除对话')
+          onMouseEnter:e=>{e.currentTarget.style.backgroundColor='rgba(239,68,68,.14)'},
+          onMouseLeave:e=>{e.currentTarget.style.backgroundColor='transparent'},
+          style:{...button,display:'flex',alignItems:'center',gap:8,fontSize:'inherit',padding:'7px 10px',
+            transition:'background-color 120ms ease',color:'light-dark(#b42318,#ff7875)',width:'100%',textAlign:'left',border:0}},
+          h(Icon,{size:16}),'删除对话')
       }
       function Icon({size=18}){
         return h('svg',{width:size,height:size,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.6,strokeLinecap:'round','aria-hidden':true},

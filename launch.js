@@ -17,7 +17,7 @@ export async function requestDelete({rawInput,signal,agent},tracker){
           await runDeletion(id,release,()=>agent.ctx.sessions.flush(agent.session))
         }finally{active=false}
       })
-      return {kind:'success',text:'请核对删除范围。最终确认后将关闭并清理此会话。'}
+      return {kind:'success',text:'请核对删除范围。确认后将关闭并清理此会话。'}
     }
     const child=spawn(process.execPath,[fileURLToPath(new URL('./delete-helper.js',import.meta.url)),id],{
       cwd:'/',detached:true,stdio:'ignore',env:{HOME:process.env.HOME,PATH:'/usr/bin:/bin',ELECTRON_RUN_AS_NODE:'1'}
