@@ -1,52 +1,25 @@
-import {join} from 'node:path'
-
-// The script is constant. The title is data, never PowerShell source.
-const script=`
-$ErrorActionPreference='Stop'
-Add-Type -AssemblyName System.Windows.Forms
-[Windows.Forms.Application]::EnableVisualStyles()
-$form=New-Object Windows.Forms.Form
-$form.Text='会话清理'
-$form.StartPosition='CenterScreen'
-$form.FormBorderStyle='FixedDialog'
-$form.MaximizeBox=$false
-$form.MinimizeBox=$false
-$form.TopMost=$true
-$form.ClientSize=New-Object Drawing.Size(520,190)
-$label=New-Object Windows.Forms.Label
-$label.SetBounds(20,18,480,110)
-$label.UseMnemonic=$false
-$label.Text=$env:DELCH_MESSAGE
-$form.Controls.Add($label)
-function Button($text,$left,$result){
-  $b=New-Object Windows.Forms.Button
-  $b.SetBounds($left,140,150,34)
-  $b.Text=$text
-  $b.DialogResult=$result
-  $form.Controls.Add($b)
-  return $b
+// Run user32 on a worker thread so the Harness event loop stays responsive.
+const foreground=0x40000|0x10000 // MB_TOPMOST | MB_SETFOREGROUND
+const confirmation=foreground|0x30|0x100|1 // warning, default Cancel, OK/Cancel
+export const nativeDialog={
+  init(koffi){
+    const box=koffi.load('user32.dll').func('__stdcall','MessageBoxW','int',
+      ['void*','str16','str16','uint'])
+    this.show=(text,flags)=>new Promise((resolve,reject)=>{
+      box.async(null,text,'会话清理 · dsh-delch',flags,(err,code)=>{
+        if(err||!code)reject(err||Error('Windows 无法显示确认窗口。'))
+        else resolve(code)
+      })
+    })
+  }
 }
-$cancel=Button '取消' 20 'Cancel'
-$form.CancelButton=$cancel
-$form.AcceptButton=$cancel
-$form.ActiveControl=$cancel
-if($env:DELCH_MODE -eq 'confirm'){
-  $label.Text+=[Environment]::NewLine+'删除后无法恢复。「删除」保留附件。'
-  if($env:DELCH_FILES -eq 'yes'){$files=Button '连同附件删除' 185 'Yes'}
-  $delete=Button '删除' 350 'OK'
-}else{$cancel.Text='知道了'}
-$result=$form.ShowDialog()
-$form.Dispose()
-[Console]::Write($result.ToString())
-`
-export async function windowsAsk(execute,mode,text,count){
-  const exe=join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe')
-  const {stdout}=await execute(exe,['-NoProfile','-NonInteractive','-STA','-EncodedCommand',
-    Buffer.from(script,'utf16le').toString('base64')],{windowsHide:true,timeout:300000,
-    env:{...process.env,DELCH_MODE:mode,DELCH_MESSAGE:text,DELCH_FILES:count?'yes':'no'}})
-  if(mode!=='confirm')return true
-  const answer=stdout.trim()
-  if(answer==='OK')return {choice:'0',include:false}
-  if(answer==='Yes'&&count>0)return {choice:'0',include:true}
-  return false
+export async function windowsAsk(mode,text,count){
+  if(mode!=='confirm')return nativeDialog.show(text,foreground|0x40)
+  const detail=count?'下一步可选择是否删除附件。':'工作区文件将保留。'
+  if(await nativeDialog.show(text+'\n删除后无法恢复。'+detail,confirmation)!==1)return false
+  if(!count)return {choice:'0',include:false}
+  // MB_YESNOCANCEL, default Cancel. No means keep all attachments.
+  const answer=await nativeDialog.show(text+'\n是否同时删除 '+count+' 个候选附件？外部引用可能失效。\n是：连同附件删除\n否：仅删除对话\n取消：不做任何删除',foreground|0x30|0x200|3)
+  if(answer!==6&&answer!==7)return false
+  return {choice:'0',include:answer===6}
 }

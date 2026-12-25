@@ -25,7 +25,7 @@ export function apply(ctx) {
       definitionId:'dsh-delch', name:'delch',
       description:'永久删除历史会话与产物（本机离线确认）',
       async handler() {
-        return {kind:'success',text:'输入 /delch-update 检查插件更新。点击侧栏对话的 … → 删除对话。确认一次即可删除整个对话。按轮次清理请使用终端工具。聊天输入不会触发删除。'}
+        return {kind:'success',text:'输入 /delch-update 检查插件更新。点击侧栏对话的 … → 删除对话。确认后即可删除整个对话。按轮次清理请使用终端工具。聊天输入不会触发删除。'}
       }
     })
   }, 'delch')

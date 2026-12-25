@@ -26,7 +26,7 @@ const script=`on run argv
   end try
 end run`
 async function ask(mode,text,count){
-  if(windows)return windowsAsk(execute,mode,text,count)
+  if(windows)return windowsAsk(mode,text,count)
   const {stdout}=await execute('/usr/bin/osascript',['-e',script,mode,text,count?'yes':'no'],{timeout:300000})
   const value=stdout.trim()
   if(value==='cancel')throw Error('cancel')
@@ -37,7 +37,15 @@ async function ask(mode,text,count){
   }
   return value==='ok'
 }
-export async function runDeletion(id,release,flush){
+export async function timedFlush(flush,ms=15000){
+  let timer
+  try{
+    return await Promise.race([flush(),new Promise((_,reject)=>{
+      timer=setTimeout(()=>reject(Error('会话保存超时，未删除。请稍后重试。')),ms)
+    })])
+  }finally{clearTimeout(timer)}
+}
+export async function runDeletion(id,release,flush,progress=()=>{}){
 try{
   const r=host()
   check(supportedOS()&&supportsHarness(r('../package.json').version))
@@ -47,9 +55,18 @@ try{
     r('@deepseek-ai/dsh-session-format-v3-to-v4').restoreReleasedV4Artifact(
       {header,events:a.rows.slice(1,cut),inheritedEventCount:0},r('@deepseek-ai/dsh-session').KNOWN_SESSION_EVENT_TYPES)
   }
-  if(flush)check(await flush())
-  await deleteFlow({root:dataRoot(),id,release,lock:tryLockExclusive,ask,validate})
+  progress('正在保存会话')
+  if(flush)check(await (windows?timedFlush(flush):flush()))
+  progress('正在检查会话和附件')
+  const confirm=async(...args)=>{
+    progress('等待确认，请用 Alt+Tab 切换到会话清理窗口')
+    const answer=await ask(...args)
+    progress('正在复核并清理会话')
+    return answer
+  }
+  await deleteFlow({root:dataRoot(),id,release,lock:tryLockExclusive,ask:confirm,validate})
 }catch(e){
-  if(e.message!=='cancel')await ask('notice',/^(会话仍被占用|找不到 Harness)/.test(e.message)?e.message:'操作未完成。请检查会话是否已保存、存在分支引用或仍被占用。若已确认删除，请核对结果。').catch(()=>{})
+  progress('等待关闭操作提示')
+  if(e.message!=='cancel')await ask('notice',/^(会话仍被占用|会话保存超时|找不到 Harness)/.test(e.message)?e.message:'操作未完成。请检查会话是否已保存、存在分支引用或仍被占用。若已确认删除，请核对结果。').catch(()=>{})
 }
 }

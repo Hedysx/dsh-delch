@@ -64,12 +64,14 @@ test('Harness executes the real delete command on an open writer with simulated 
  const cp=r('node:child_process'),original=cp.execFile
  const sync=r('node:module').syncBuiltinESMExports
  const steps=[]
+ if(windows){
+   const {nativeDialog}=await import('./windows-dialog.js')
+   t.mock.method(nativeDialog,'show',async text=>{
+     steps.push(text.startsWith('删除「')?'confirm':'notice')
+     return 1
+   })
+ }
  cp.execFile=(cmd,args,opts,cb)=>{
-   if(windows){
-     assert.match(cmd,/powershell.exe$/i)
-     steps.push(opts.env.DELCH_MODE)
-     return cb(null,{stdout:'OK'})
-   }
    assert.equal(cmd,'/usr/bin/osascript')
    assert.match(args[1],/display alert msg/)
    assert.doesNotMatch(args[1],/default answer|with icon caution/)

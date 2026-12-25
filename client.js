@@ -4,7 +4,7 @@ window.__ModuleLoader__.load({
   factory:require=>{
     const React=require('react')
     const h=React.createElement
-    const id='dsh-delch', current='0.1.12'
+    const id='dsh-delch', current='0.1.13'
     const repo='Hedysx/dsh-delch'
     const button={font:'inherit',fontSize:13,color:'inherit',background:'transparent',border:'1px solid color-mix(in srgb,currentColor 22%,transparent)',borderRadius:8,padding:'6px 12px',cursor:'pointer'}
     const highlight={...button,color:'light-dark(#854d0e,#ffbd52)',background:'#f59e0b18',borderColor:'#f59e0b55'}
@@ -116,7 +116,7 @@ window.__ModuleLoader__.load({
             h('h2',{style:{margin:0}},'会话清理'),h('span',{style:{opacity:.65}},'v'+current),h(Actions,{panel:true})),
           h('section',{style:{border:'1px solid #8884',borderRadius:14,padding:22,marginTop:26,maxWidth:680,lineHeight:1.7}},
             h('strong',null,'离线删除会话与历史记录'),
-            h('p',null,'在左侧会话的 … 菜单点击「删除对话」，确认一次即可删除整个对话。按轮次清理请使用终端工具。'),
+            h('p',null,'在左侧会话的 … 菜单点击「删除对话」，确认后即可删除整个对话。按轮次清理请使用终端工具。'),
             h('p',null,'确认后自动释放空闲会话。升级前已打开的会话可能需要重启一次。永久删除无法撤销。'),
             h('code',{style:{userSelect:'all'}},'dsh-delch')))
       }
@@ -126,6 +126,15 @@ window.__ModuleLoader__.load({
         const [,setOpen]=useMenuOpenState()
         async function start(){
           setOpen(false)
+          let notice
+          if(globalThis.navigator?.platform?.startsWith('Win')&&globalThis.document?.body){
+            notice=document.createElement('div')
+            notice.setAttribute('role','status')
+            notice.textContent='正在准备删除确认，请稍候…'
+            notice.style.cssText='position:fixed;bottom:28px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#242424;color:white;padding:10px 16px;border-radius:10px;pointer-events:none'
+            document.body.appendChild(notice)
+            setTimeout(()=>notice.remove(),4500)
+          }
           let step='读取会话列表'
           try{
             const result=await ctx.remote.session.list({})
@@ -146,6 +155,7 @@ window.__ModuleLoader__.load({
               if(result?.kind!=='success')throw Error(result?.text||'宿主未返回成功状态，请核对操作结果。')
             })
           }catch(error){
+            notice?.remove()
             pendingRefresh.delete(sessionId)
             const code=error?.code?' ['+String(error.code).slice(0,60)+']':''
             const message=String(error?.message||'请打开目标会话并检查插件是否已启用。').slice(0,240)

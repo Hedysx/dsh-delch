@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {acquireWindows,semaphoreName,supportedOS} from './platform.js'
-import {windowsAsk} from './windows-dialog.js'
+import {nativeDialog,windowsAsk} from './windows-dialog.js'
 
 test('Windows 11 build floor',()=>{
   assert(!supportedOS('win32','10.0.19045'))
@@ -27,21 +27,30 @@ test('Windows lease follows Harness path and closes handles on timeout or failur
     assert.deepEqual(calls,status?[['close',7]]:[['release',7],['close',7]])
   }
 })
-test('Windows confirmation defaults to cancel and passes titles as data',async t=>{
-  if(!process.env.SystemRoot){
-    process.env.SystemRoot='C:/Windows'
-    t.after(()=>{delete process.env.SystemRoot})
-  }
-  const title='中文 $(message) & "test"'
-  for(const [stdout,count,expected] of [['Cancel',1,false],['unexpected',1,false],['Yes',0,false],
-    ['OK',1,{choice:'0',include:false}],['Yes',1,{choice:'0',include:true}]]){
-    const result=await windowsAsk(async(exe,args,opts)=>{
-      assert.equal(opts.env.DELCH_MESSAGE,title)
-      const script=Buffer.from(args.at(-1),'base64').toString('utf16le')
-      assert(!script.includes(title))
-      assert(script.includes('$form.AcceptButton=$cancel'))
-      return {stdout}
-    },'confirm',title,count)
-    assert.deepEqual(result,expected)
-  }
+import {timedFlush} from './dialog.js'
+test('Windows native prompt stays on top and requires explicit answers',async()=>{
+  const saved=nativeDialog.show
+  try{
+    for(const [values,count,expected] of [[[2],1,false],[[0],0,false],[[1],0,{choice:'0',include:false}],
+      [[1,2],2,false],[[1,6],2,{choice:'0',include:true}],[[1,7],2,{choice:'0',include:false}]]){
+      let n=0
+      nativeDialog.show=async(text,flags)=>{
+        assert(text.includes('中文 & test'))
+        assert.equal(flags&0x50000,0x50000)
+        assert.equal(flags&0x300,n?0x200:0x100)
+        return values[n++]
+      }
+      assert.deepEqual(await windowsAsk('confirm','中文 & test',count),expected)
+      assert.equal(n,values.length)
+    }
+  }finally{if(saved)nativeDialog.show=saved;else delete nativeDialog.show}
+})
+test('timed out flush never continues deletion after late completion',async()=>{
+  let done,continued=false
+  const pending=new Promise(resolve=>{done=resolve})
+  await assert.rejects(timedFlush(()=>pending,5).then(()=>{continued=true}),/保存超时/)
+  done(true)
+  await pending
+  assert.equal(continued,false)
+  assert.equal(await timedFlush(async()=>true),true)
 })

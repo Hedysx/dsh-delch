@@ -41,6 +41,7 @@ export function semaphoreName(path){
   return 'Local\\dsh-session-lock-'+createHash('sha256').update(win32.resolve(path).toLowerCase()).digest('hex')
 }
 
+import {nativeDialog} from './windows-dialog.js'
 let api
 export function initWindows(koffi){
   if(api)return
@@ -62,6 +63,7 @@ export function initWindows(koffi){
     ['intptr','int','void*','uint','void*'])
   const user=Buffer.alloc(256)
   if(!tokenInfo(-4,1,user,user.length,Buffer.alloc(4)))throw Error('无法确认当前用户。')
+  nativeDialog.init(koffi)
   api={
     create:fn('CreateSemaphoreW','intptr','void*','int','int','str16'),
     wait:fn('WaitForSingleObject','uint','intptr','uint'),
