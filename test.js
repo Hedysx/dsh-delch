@@ -106,16 +106,27 @@ test('menu rejects invalid input and launch paths',async t=>{
  assert.equal((await requestDelete({rawInput:'../other'})).kind,'error')
 })
 test('sidebar menu routes to the clicked session without accepting paths',async()=>{
- let plugin,opened=true,call
+ let plugin,opened=true,call,available=true,open=true,held=false,reply
+ const alerts=[]
+ let executions=0
  const id='session-'+randomUUID()
  const slots={}
  globalThis.window={__ModuleLoader__:{load:m=>{plugin=m.factory(()=>({createElement:(tag,props,...children)=>({tag,props,text:children.at(-1)})}))}}}
  try{
+   window.alert=msg=>alerts.push(msg)
    await import('./client.js')
    plugin.apply({
      effect:f=>[...f()],slots:{inject:(name,f)=>f(),register:(o,c)=>{slots[o.name]=c}},
-     remote:{session:{list:async()=>({ok:true,value:{items:[{sessionId:id,agentAvailable:true}]}})},
-       commands:{execute:async(...args)=>{call=args;return {ok:true,value:{result:{kind:'success'}}}}}}
+     sessions:{using:async(target,opts,fn)=>{
+       assert.equal(target,id)
+       assert.equal(opts.source,'workspaceOperation')
+       held=true
+       try{return await fn({binding:{session:{getSnapshot:()=>open?{openState:'open'}:
+         {openState:'error',openError:{code:'closed',message:'unavailable'}}}}})}
+       finally{held=false}
+     }},
+     remote:{session:{list:async()=>({ok:true,value:{items:[{sessionId:id,agentAvailable:available}]}})},
+       commands:{execute:async(...args)=>{assert(held);executions++;call=args;return reply??{ok:true,value:{result:{kind:'success'}}}}}}
    })
    for(const name of ['plugins.detail.actions','plugins.detail.badge']){
      const render=(update,pkgName='dsh-delch')=>slots[name]({subject:{pkg:{name:pkgName,update}}})
@@ -135,6 +146,26 @@ test('sidebar menu routes to the clicked session without accepting paths',async(
    await item.props.onClick()
    assert.equal(opened,false)
    assert.deepEqual(call,[id,'/delch-delete',[]])
+   available=false
+   await item.props.onClick()
+   assert.equal(executions,2)
+   assert.equal(alerts.length,0)
+   open=false
+   await item.props.onClick()
+   assert.match(alerts.pop(),/打开目标会话失败.*closed/)
+   assert.equal(executions,2)
+   open=true
+   reply={ok:true}
+   await item.props.onClick()
+   assert.match(alerts.pop(),/命令未注册/)
+   reply={ok:false,error:{code:'denied',message:'permission'}}
+   await item.props.onClick()
+   assert.match(alerts.pop(),/denied/)
+   reply={ok:true,value:{result:{kind:'error',text:'已有清理窗口'}}}
+   await item.props.onClick()
+   assert.match(alerts.pop(),/已有清理窗口/)
+   assert.equal(executions,5)
+   assert(!held)
    assert.equal((await requestDelete({agent:{session:{id}},rawInput:' session-'+randomUUID()})).kind,'error')
  }finally{delete globalThis.window}
 })

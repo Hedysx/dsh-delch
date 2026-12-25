@@ -6,8 +6,11 @@ import {supportedOS,windows} from './platform.js'
 let active=false
 export async function requestDelete({rawInput,signal,agent},tracker){
   const id=agent?.session?.id
-  if(rawInput.trim()||active||signal?.aborted||!supportedOS()||!validId(id))
-    return {kind:'error',text:'请从会话菜单发起删除，并先关闭已有的清理窗口。'}
+  if(rawInput.trim()||!validId(id))
+    return {kind:'error',text:'请从已保存的会话菜单发起删除，不能传入参数。'}
+  if(!supportedOS())return {kind:'error',text:'需要 Windows 11（22000 及以上）或普通用户运行的 macOS。'}
+  if(active)return {kind:'error',text:'已有清理窗口，请先处理或关闭它。'}
+  if(signal?.aborted)return {kind:'error',text:'宿主已取消本次操作。'}
   active=true
   try{
     const release=tracker?.forAgent(agent)

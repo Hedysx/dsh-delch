@@ -4,7 +4,7 @@ window.__ModuleLoader__.load({
   factory:require=>{
     const React=require('react')
     const h=React.createElement
-    const id='dsh-delch', current='0.1.11'
+    const id='dsh-delch', current='0.1.12'
     const repo='Hedysx/dsh-delch'
     const button={font:'inherit',fontSize:13,color:'inherit',background:'transparent',border:'1px solid color-mix(in srgb,currentColor 22%,transparent)',borderRadius:8,padding:'6px 12px',cursor:'pointer'}
     const highlight={...button,color:'light-dark(#854d0e,#ffbd52)',background:'#f59e0b18',borderColor:'#f59e0b55'}
@@ -126,18 +126,31 @@ window.__ModuleLoader__.load({
         const [,setOpen]=useMenuOpenState()
         async function start(){
           setOpen(false)
+          let step='读取会话列表'
           try{
             const result=await ctx.remote.session.list({})
-            if(!result.ok)throw Error()
-            const rows=result.value.items
-            const target=rows.find(x=>x.sessionId===sessionId)
-            if(!target||target.running){window.alert('请先停止该对话的任务，刷新后再试。');return}
-            pendingRefresh.set(sessionId,Date.now()+1800000)
-            const execute=()=>ctx.remote.commands.execute(sessionId,'/delch-delete',[])
-            const answer=target.agentAvailable?await execute():
-              await ctx.sessions.using(sessionId,{source:'commandCatalog'},execute)
-            if(!answer.ok||answer.value?.result?.kind!=='success')throw Error()
-          }catch{window.alert('未能打开删除窗口，请确认会话已加载且有命令权限。')}
+            if(!result.ok)throw result.error
+            const target=result.value.items.find(x=>x.sessionId===sessionId)
+            if(!target)throw Error('列表已变化，请刷新后重新选择。')
+            if(target.running)throw Error('请先停止该对话的任务。')
+            step='打开目标会话'
+            await ctx.sessions.using(sessionId,{source:'workspaceOperation'},async reference=>{
+              const state=reference.binding.session.getSnapshot()
+              if(state.openState!=='open')throw state.openError??Error('请先打开该历史会话后重试。')
+              step='执行 /delch-delete'
+              pendingRefresh.set(sessionId,Date.now()+1800000)
+              const answer=await ctx.remote.commands.execute(sessionId,'/delch-delete',[])
+              if(!answer.ok)throw answer.error
+              if(!answer.value)throw Error('命令未注册，请确认插件已启用并完全重启 Harness。')
+              const result=answer.value.result
+              if(result?.kind!=='success')throw Error(result?.text||'宿主未返回成功状态，请核对操作结果。')
+            })
+          }catch(error){
+            pendingRefresh.delete(sessionId)
+            const code=error?.code?' ['+String(error.code).slice(0,60)+']':''
+            const message=String(error?.message||'请打开目标会话并检查插件是否已启用。').slice(0,240)
+            window.alert('dsh-delch '+current+' · '+step+'失败'+code+'\n'+message)
+          }
         }
         return h('button',{type:'button',role:'menuitem',onClick:start,
           onMouseEnter:e=>{e.currentTarget.style.backgroundColor='rgba(239,68,68,.14)'},
