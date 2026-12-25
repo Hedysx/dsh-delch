@@ -1,3 +1,4 @@
+import {join} from 'node:path'
 import {windows,host,lockFor} from './platform.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -10,7 +11,7 @@ import {trackAgents} from './lifecycle.js'
 import {deleteFlow} from './delete-flow.js'
 const r=host()
 test('release one Harness writer without quitting the host',async t=>{
- const root=mkdtempSync(realpathSync(tmpdir())+'/delch-live-')
+ const root=mkdtempSync(join(realpathSync.native(tmpdir()),'delch-live-'))
  t.after(()=>rmSync(root,{recursive:true}))
  const ctx=new (r('@deepseek-ai/cordis').Context)()
  for(const key of ['session-persistence-jsonl','session-data-persisted','session-store','session-projection','system-prompt','llm','tools','agent','agent-loop','commands']){
@@ -56,7 +57,7 @@ test('release one Harness writer without quitting the host',async t=>{
 })
 
 test('Harness executes the real delete command on an open writer with simulated confirmations',async t=>{
- const root=mkdtempSync(realpathSync(tmpdir())+'/delch-command-')
+ const root=mkdtempSync(join(realpathSync.native(tmpdir()),'delch-command-'))
  const before=process.env[windows?'USERPROFILE':'HOME']
  process.env[windows?'USERPROFILE':'HOME']=root
  t.after(()=>{process.env[windows?'USERPROFILE':'HOME']=before;rmSync(root,{recursive:true})})
@@ -64,8 +65,20 @@ test('Harness executes the real delete command on an open writer with simulated 
  const cp=r('node:child_process'),original=cp.execFile
  const sync=r('node:module').syncBuiltinESMExports
  const steps=[]
+ const version=r(join(process.cwd(),'package.json')).version
+ cp.execFileSync('tar',['-xzf','dsh-delch-'+version+'.tgz','-C',root])
+ const packed=file=>import(r('node:url').pathToFileURL(join(root,'package',file)))
  if(windows){
-   const {nativeDialog}=await import('./windows-dialog.js')
+   const {nativeDialog}=await packed('windows-dialog.js')
+   const platform=await packed('platform.js')
+   // Exercise the desktop branch without relying on the CLI override.
+   const override=process.env.DSH_DELCH_APP
+   if(override&&!process.resourcesPath){
+     process.resourcesPath=join(override,'resources')
+     delete process.env.DSH_DELCH_APP
+     t.after(()=>{delete process.resourcesPath;process.env.DSH_DELCH_APP=override})
+   }
+   assert.equal(platform.host()('../package.json').name,'@deepseek-ai/dsh-desktop')
    t.mock.method(nativeDialog,'show',async text=>{
      steps.push(text.startsWith('删除「')?'confirm':'notice')
      return 1
@@ -86,7 +99,7 @@ test('Harness executes the real delete command on an open writer with simulated 
    const p=r('@deepseek-ai/dsh-'+key)
    ctx.plugin(p.default??p,key==='session-persistence-jsonl'?{root:root+'/.dsh/sessions'}:{})
  }
- ctx.plugin(await import('./index.js'))
+ ctx.plugin(await packed('index.js'))
  await delay(80)
  const id='session-'+randomUUID()
  const handle=await ctx.agents.create({sessionId:id,meta:{cwd:root},agentOptions:{maxTokens:100}})

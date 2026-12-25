@@ -4,7 +4,7 @@ window.__ModuleLoader__.load({
   factory:require=>{
     const React=require('react')
     const h=React.createElement
-    const id='dsh-delch', current='0.1.13'
+    const id='dsh-delch', current='0.1.14'
     const repo='Hedysx/dsh-delch'
     const button={font:'inherit',fontSize:13,color:'inherit',background:'transparent',border:'1px solid color-mix(in srgb,currentColor 22%,transparent)',borderRadius:8,padding:'6px 12px',cursor:'pointer'}
     const highlight={...button,color:'light-dark(#854d0e,#ffbd52)',background:'#f59e0b18',borderColor:'#f59e0b55'}

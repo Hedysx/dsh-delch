@@ -54,3 +54,19 @@ test('timed out flush never continues deletion after late completion',async()=>{
   assert.equal(continued,false)
   assert.equal(await timedFlush(async()=>true),true)
 })
+import {windowsAnchor} from './platform.js'
+import {win32} from 'node:path'
+test('Windows resolves Electron ASAR, resources overrides and legacy installs',()=>{
+  const base='C:\\Programs\\DeepSeek Harness',resources=win32.join(base,'resources')
+  const proc={execPath:win32.join(base,'DeepSeek Harness.exe'),env:{}}
+  for(const layout of ['app.asar','app','app.asar.unpacked']){
+    const dir=win32.join(resources,layout)
+    const anchor=win32.join(dir,'dsh','package.json')
+    const exists=p=>[anchor,win32.join(dir,'package.json')].includes(p)
+    assert.equal(windowsAnchor(proc,exists),anchor)
+    assert.equal(windowsAnchor({...proc,execPath:'D:\\Node\\node.exe',resourcesPath:resources},exists),anchor)
+    assert.equal(windowsAnchor({...proc,env:{DSH_DELCH_APP:base}},exists),anchor)
+  }
+  assert.throws(()=>windowsAnchor(proc,p=>p.endsWith('app.asar')),/不能读取/)
+  assert.throws(()=>windowsAnchor(proc,()=>false),/找不到/)
+})

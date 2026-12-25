@@ -14,11 +14,11 @@ export const supportsHarness=version=>version==='0.3.0-rc.4'||version==='0.3.0-r
 export function check(ok) {
   if (!ok) throw Error('格式、文件归属或状态异常，已停止。')
 }
-function inspect(path, directory=false) {
+function inspect(path, directory=false,managed=true) {
   const s=fs.lstatSync(path,{bigint:true})
   const real=fs.realpathSync.native(path)
   check(directory?s.isDirectory():s.isFile()&&s.nlink===1n)
-  if(windows)check(real.toLowerCase()===path.toLowerCase()&&trustedWindows(path))
+  if(windows)check(real.toLowerCase()===path.toLowerCase()&&trustedWindows(path,managed))
   else check(real===path&&s.uid===BigInt(process.getuid())&&(!directory||!(s.mode&18n)))
   return [s.dev,s.ino,s.size,s.ctimeNs].join('/')
 }
@@ -71,9 +71,9 @@ export function plan(all,a,n){
   check(!others.some(s=>s.includes(a.id)))
   const remaining=[...others,kept.join('\n')]
   const files=new Map()
-  function add(path,optional){
+  function add(path,optional,managed=true){
     if(!fs.lstatSync(path,{throwIfNoEntry:false}))return
-    files.set(path,{path,optional,stamp:inspect(path)})
+    files.set(path,{path,optional,managed,stamp:inspect(path,false,managed)})
   }
   add(join(a.root,'storages/session_projcache/sessions',a.id+'.json'),false)
   const removed=a.lines.slice(cut).join('\n')
@@ -87,7 +87,7 @@ export function plan(all,a,n){
       const p=resolve(a.h.cwd,f.path)
       if((windows&&(!/^[a-z]:[\\/]/i.test(a.h.cwd)||/[\p{Cc}\p{Cf}]/u.test(p))) || !inside(a.h.cwd,p) || p.split(sep).some(x=>x.startsWith('.')) || inside(a.root,p) ||
         remaining.some(s=>windows?s.toLowerCase().includes(basename(p).toLowerCase()):s.includes(JSON.stringify(basename(p)).slice(1,-1))))continue
-      try { add(p,true) } catch { /* inaccessible or linked files are never candidates */ }
+      try { add(p,true,false) } catch { /* inaccessible or linked files are never candidates */ }
     }
   }
   return {a,cut,files:[...files.values()],kept}
@@ -128,7 +128,7 @@ export async function commit(p,selected,tryLockExclusive){
     }
     if(!cut){if(!windows)fs.unlinkSync(a.lock);fs.rmdirSync(a.dir)}
     for(const f of files)if(!f.optional || selected.has(f.path)){
-      check(inspect(f.path)===f.stamp)
+      check(inspect(f.path,false,f.managed)===f.stamp)
       fs.unlinkSync(f.path)
     }
   })

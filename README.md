@@ -1,19 +1,23 @@
 # dsh-delch
 
-0.1.13 使用同一个 npm 包，适配 macOS 和 Windows 11（最低系统内部版本 22000）上的 DeepSeek Harness 0.3.0-rc.4 和 0.3.0-rc.5。其他宿主版本会阻止侧栏和终端删除。
+0.1.14 使用同一个 npm 包，适配 macOS 和 Windows 11（最低系统内部版本 22000）上的 DeepSeek Harness 0.3.0-rc.4 和 0.3.0-rc.5。其他宿主版本会阻止侧栏和终端删除。
 
 0.1.4 起可从侧栏会话菜单启动本机删除流程，无需额外安装终端工具。0.1.3 及以前版本只有终端删除功能。
 
-0.1.13 在 Windows 上改用置顶的系统确认框。再次点击时会提示当前步骤，保存超过 15 秒会停止本次删除。若提示命令未注册，请确认插件已启用并完全重启 Harness。若提示加载失败，请先打开目标历史会话再试。报错时请保留提示中的版本、步骤和错误码，截图前遮盖私人信息。不要重复点击删除。
+0.1.14 修复 Windows 桌面版 ASAR 安装路径识别和默认文件所有者检查。0.1.13 起使用置顶的系统确认框。再次点击时会提示当前步骤，保存超过 15 秒会停止本次删除。若提示命令未注册，请确认插件已启用并完全重启 Harness。若提示加载失败，请先打开目标历史会话再试。报错时请保留提示中的版本、步骤和错误码，截图前遮盖私人信息。不要重复点击删除。
 
 ## Windows 11 使用说明
 
-Windows 支持为实验性，尚未完成 Windows 桌面版端到端验证。请先用临时会话测试，重要数据请提前备份。会话清理、附件选择、终端按轮次截断和更新与 macOS 共用同一套命令。Windows 10 不支持删除。
+Windows 支持为实验性，尚未完成 Windows 桌面版端到端验证。请先用临时会话测试，重要数据请提前备份。侧栏清理和更新与 macOS 共用同一套命令。普通 Node.js 无法直接加载 ASAR 内部模块。仅有 ASAR 安装时请使用桌面插件，终端按轮次截断需要完整展开的可信宿主运行时。Windows 10 不支持删除。
 
-- 从当前进程目录、用户安装目录或 Program Files 查找 DeepSeek Harness。自定义安装时，PowerShell 可先执行 `$env:DSH_DELCH_APP = 'D:\Apps\DeepSeek Harness'`，指定含 `resources\app\dsh\package.json` 的可信安装目录，再启动工具。插件需在启动宿主前设置环境变量。
-- 默认使用 `%USERPROFILE%\.dsh`。仅处理本机普通路径，拒绝重解析点及不属于当前用户的文件。使用普通用户运行。请退出其他登录会话中使用同一数据目录的 Harness，Windows 信号量按登录会话隔离。
+- 插件优先从 Electron 的 resources 目录查找 app.asar 内的宿主，也支持展开版。自定义安装时，PowerShell 可先执行 `$env:DSH_DELCH_APP = 'D:\Apps\DeepSeek Harness'`，指定含 `resources\app.asar` 或 `resources\app\dsh\package.json` 的可信安装目录，再启动工具。插件需在启动宿主前设置环境变量。
+- 默认使用 `%USERPROFILE%\.dsh`。仅处理本机普通路径，拒绝重解析点。用户目录内的宿主管理文件接受当前用户或当前令牌默认所有者，工作区交付文件仅接受当前用户。使用普通用户运行。请退出其他登录会话中使用同一数据目录的 Harness，Windows 信号量按登录会话隔离。
 - 通过宿主提供的 koffi 调用 Windows 原生 MessageBoxW，无需启动 PowerShell。若系统策略阻止弹窗，未确认时不会删除。终端工具仍需安装受支持的桌面宿主。
 - 源码测试先运行 `npm pack` 再运行 `npm test`。在未安装宿主的 Windows 测试目录可执行 `npm install --no-save --ignore-scripts koffi@3.1.1`，再用 PowerShell 运行 `$env:DELCH_CI="1"; node --test test.js platform.test.js` 测试临时数据、原生锁和模拟确认。
+
+### Windows 发布前回归
+
+在 Windows 临时测试目录中使用安装包内的 Node 执行 `node win-fixture.cjs "<可信安装目录>\resources" "<新的临时目录>"`。该脚本只读安装文件，在新目录中展开测试所需的宿主模块，并为原生依赖建立目录联接。将当前测试进程的 `DSH_DELCH_APP` 指向该临时目录，运行 `npm pack` 和 `npm test`。打包插件的命令测试会移除路径覆盖，模拟 Electron 资源目录与确认按钮。测试结束后先移除测试联接，再清理临时目录。自动测试不验证真实弹窗的显示效果。
 
 ## 在 Harness 安装插件（推荐）
 

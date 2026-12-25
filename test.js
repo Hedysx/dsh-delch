@@ -1,4 +1,5 @@
 import test from 'node:test'
+import * as cp from 'node:child_process'
 import assert from 'node:assert/strict'
 import * as fs from 'node:fs'
 import {tmpdir} from 'node:os'
@@ -18,7 +19,7 @@ test('allow only Harness 0.3.0-rc.4 and rc.5 for deletion',()=>{
  for(const version of ['0.3.0-rc.3','0.3.0-rc.6','0.3.0-rc.50','0.3.0',undefined])assert.equal(supportsHarness(version),false)
 })
 function fixture(t){
- const root=fs.mkdtempSync(fs.realpathSync(tmpdir())+'/delch-')
+ const root=fs.mkdtempSync(join(fs.realpathSync.native(tmpdir()),'delch-'))
  t.after(()=>fs.rmSync(root,{recursive:true}))
  const hash='a'.repeat(64),obj=join(root,'attachments/v1/objects/aa',hash)
  fs.mkdirSync(root+'/attachments/v1/objects/aa',{recursive:true})
@@ -57,7 +58,13 @@ test('locked session and stale preview',async t=>{
 })
 test('link rejected',t=>{
  const {root,obj}=fixture(t)
- fs.unlinkSync(obj);(windows?fs.linkSync:fs.symlinkSync)(scan(root)[0].path,obj)
+ fs.unlinkSync(obj)
+ if(windows){
+   fs.linkSync(scan(root)[0].path,obj)
+   assert.throws(()=>scan(root),/文件归属/)
+   return
+ }
+ fs.symlinkSync(scan(root)[0].path,obj)
  const all=scan(root)
  assert.throws(()=>plan(all,all[0],0))
 })
@@ -205,6 +212,25 @@ test('deliverables stay within workspace and exclude hidden paths and data',t=>{
  a.h.cwd=work
  a.rows.push({type:'deliverables/presented',data:{files:paths.map(path=>({path}))}})
  a.root=join(root,'sessions')
+ if(windows){
+   // Set owner only on synthetic test files, never on user data.
+
+   const owner=cp.execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',`
+     $ErrorActionPreference='Stop'
+     $id=[Security.Principal.WindowsIdentity]::GetCurrent()
+     $acl=Get-Acl -LiteralPath $env:DELCH_TEST_FILE
+     if($acl.GetOwner([Security.Principal.SecurityIdentifier]).Equals($id.User)){'user'}else{'group'}
+   `],{env:{...process.env,DELCH_TEST_FILE:join(work,'result.txt')},encoding:'utf8'}).trim()
+   if(owner==='group'){
+     assert.deepEqual(plan([a],a,0).files,[])
+     cp.execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',`
+       $ErrorActionPreference='Stop'
+       $acl=Get-Acl -LiteralPath $env:DELCH_TEST_FILE
+       $acl.SetOwner([Security.Principal.WindowsIdentity]::GetCurrent().User)
+       Set-Acl -LiteralPath $env:DELCH_TEST_FILE -AclObject $acl
+     `],{env:{...process.env,DELCH_TEST_FILE:join(work,'result.txt')}})
+   }
+ }
  const candidates=plan([a],a,0)
  assert.deepEqual(candidates.files.map(f=>f.path),[join(work,'result.txt')])
 })
