@@ -13,7 +13,7 @@ function fixture(update='git',version='999.0.0'){
  const agent={}
  return {calls,run:(rawInput='',who=agent)=>cmd({agent:who,rawInput,signal:new AbortController().signal})}
 }
-test('same agent, single confirmation and rc.4 pinned origin',async()=>{
+test('same agent, single confirmation and Harness pinned origin',async()=>{
  const {calls,run}=fixture()
  const code=(await run()).text.match(/delch-update ([a-f0-9]{12})/)[1]
  assert.equal((await run(code,{})).kind,'error')

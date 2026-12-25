@@ -5,10 +5,14 @@ import {tmpdir} from 'node:os'
 import {randomUUID} from 'node:crypto'
 import {createRequire} from 'node:module'
 import {zstdCompressSync} from 'node:zlib'
-import {plan,scan,commit} from './store.js'
+import {plan,scan,commit,supportsHarness} from './store.js'
 import {apply} from './index.js'
 const require=createRequire('/Applications/DeepSeek Harness.app/Contents/Resources/app/dsh/package.json')
 const {tryLockExclusive}=require('@deepseek-ai/node-addon-system/flock')
+test('allow only Harness 0.3.0-rc.4 and rc.5 for deletion',()=>{
+ for(const version of ['0.3.0-rc.4','0.3.0-rc.5'])assert.equal(supportsHarness(version),true)
+ for(const version of ['0.3.0-rc.3','0.3.0-rc.6','0.3.0-rc.50','0.3.0',undefined])assert.equal(supportsHarness(version),false)
+})
 function fixture(t){
  const root=fs.mkdtempSync(fs.realpathSync(tmpdir())+'/delch-')
  t.after(()=>fs.rmSync(root,{recursive:true}))

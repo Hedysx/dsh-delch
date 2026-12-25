@@ -9,7 +9,7 @@ import {scan} from './store.js'
 import {trackAgents} from './lifecycle.js'
 import {deleteFlow} from './delete-flow.js'
 const r=createRequire('/Applications/DeepSeek Harness.app/Contents/Resources/app/dsh/package.json')
-test('release one rc.4 writer without quitting the host',async t=>{
+test('release one Harness writer without quitting the host',async t=>{
  const root=mkdtempSync(realpathSync(tmpdir())+'/delch-live-')
  t.after(()=>rmSync(root,{recursive:true}))
  const ctx=new (r('@deepseek-ai/cordis').Context)()
@@ -55,7 +55,7 @@ test('release one rc.4 writer without quitting the host',async t=>{
  assert(ctx.agents.get(other.agent.id))
 })
 
-test('rc.4 executes the real delete command on an open writer with simulated confirmations',async t=>{
+test('Harness executes the real delete command on an open writer with simulated confirmations',async t=>{
  const root=mkdtempSync(realpathSync(tmpdir())+'/delch-command-')
  const before=process.env.HOME
  process.env.HOME=root

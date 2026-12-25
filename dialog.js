@@ -3,7 +3,7 @@ import {promisify} from 'node:util'
 import {homedir} from 'node:os'
 import {createRequire} from 'node:module'
 import {deleteFlow} from './delete-flow.js'
-import {check} from './store.js'
+import {check,supportsHarness} from './store.js'
 const execute=promisify(execFile)
 // Only constant program text runs. All display text travels as argv.
 const script=`on run argv
@@ -39,7 +39,7 @@ async function ask(mode,text,count){
 export async function runDeletion(id,release,flush){
 try{
   const r=createRequire('/Applications/DeepSeek Harness.app/Contents/Resources/app/dsh/package.json')
-  check(process.platform==='darwin'&&process.getuid()!==0&&r('../package.json').version==='0.3.0-rc.4')
+  check(process.platform==='darwin'&&process.getuid()!==0&&supportsHarness(r('../package.json').version))
   const {tryLockExclusive}=r('@deepseek-ai/node-addon-system/flock')
   const validate=(a,cut)=>{
     const {type,...header}=a.h

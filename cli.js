@@ -3,13 +3,13 @@ import {createInterface} from 'node:readline/promises'
 import {createRequire} from 'node:module'
 import {homedir} from 'node:os'
 import {randomBytes} from 'node:crypto'
-import {scan,plan,commit,check} from './store.js'
+import {scan,plan,commit,check,supportsHarness} from './store.js'
 
 const safe=s=>JSON.stringify(s).replace(/[\p{Cf}\u007f-\u009f]/gu,c=>'\\u'+c.codePointAt(0).toString(16))
 async function run(){
   check(process.platform==='darwin' && process.getuid()!==0 && process.stdin.isTTY && process.stdout.isTTY)
   const require=createRequire('/Applications/DeepSeek Harness.app/Contents/Resources/app/dsh/package.json')
-  check(require('../package.json').version==='0.3.0-rc.4')
+  check(supportsHarness(require('../package.json').version))
   const {tryLockExclusive}=require('@deepseek-ai/node-addon-system/flock')
   const rl=createInterface({input:process.stdin,output:process.stdout})
   const ask=q=>rl.question(q)

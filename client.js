@@ -1,10 +1,10 @@
-// Harness rc.4 web module. All UI is mounted through declared slots.
+// Harness rc.4 / rc.5 web module. All UI is mounted through declared slots.
 window.__ModuleLoader__.load({
   id:'dsh-delch',
   factory:require=>{
     const React=require('react')
     const h=React.createElement
-    const id='dsh-delch', current='0.1.9'
+    const id='dsh-delch', current='0.1.10'
     const repo='Hedysx/dsh-delch'
     const button={font:'inherit',fontSize:13,color:'inherit',background:'transparent',border:'1px solid color-mix(in srgb,currentColor 22%,transparent)',borderRadius:8,padding:'6px 12px',cursor:'pointer'}
     const highlight={...button,color:'light-dark(#854d0e,#ffbd52)',background:'#f59e0b18',borderColor:'#f59e0b55'}

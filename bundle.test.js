@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import test from 'node:test'
 
-test('rc.4 loads the packaged bundle and registers /delch',async t=>{
+test('Harness loads the packaged bundle and registers /delch',async t=>{
   const anchor='/Applications/DeepSeek Harness.app/Contents/Resources/app/dsh/package.json'
   const r=createRequire(anchor)
   const boot=r('@deepseek-ai/dsh-app-boot')

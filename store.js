@@ -4,6 +4,8 @@ import {zstdCompressSync,zstdDecompressSync,constants} from 'node:zlib'
 import {randomUUID} from 'node:crypto'
 
 const log = 'session.v4.jsonl.zstd'
+export const supportsHarness=version=>version==='0.3.0-rc.4'||version==='0.3.0-rc.5'
+
 export function check(ok) {
   if (!ok) throw Error('格式、文件归属或状态异常，已停止。')
 }
