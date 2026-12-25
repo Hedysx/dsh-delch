@@ -1,6 +1,6 @@
+import {windows,host,lockFor} from './platform.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createRequire} from 'node:module'
 import {mkdtempSync,realpathSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {randomUUID} from 'node:crypto'
@@ -8,7 +8,7 @@ import {setTimeout as delay} from 'node:timers/promises'
 import {scan} from './store.js'
 import {trackAgents} from './lifecycle.js'
 import {deleteFlow} from './delete-flow.js'
-const r=createRequire('/Applications/DeepSeek Harness.app/Contents/Resources/app/dsh/package.json')
+const r=host()
 test('release one Harness writer without quitting the host',async t=>{
  const root=mkdtempSync(realpathSync(tmpdir())+'/delch-live-')
  t.after(()=>rmSync(root,{recursive:true}))
@@ -38,7 +38,7 @@ test('release one Harness writer without quitting the host',async t=>{
  assert(await resumed.agent.ctx.sessions.flush(resumed.agent.session))
  const release=tracker.forAgent(resumed.agent)
  assert(release)
- const {tryLockExclusive:lock}=r('@deepseek-ai/node-addon-system/flock')
+ const lock=lockFor(r)
  const opts={root,id,lock,release,ask:()=>({choice:'0',include:false})}
  assert.equal(await deleteFlow({...opts,ask:()=>false}),false)
  assert(ctx.agents.get(id))
@@ -57,14 +57,19 @@ test('release one Harness writer without quitting the host',async t=>{
 
 test('Harness executes the real delete command on an open writer with simulated confirmations',async t=>{
  const root=mkdtempSync(realpathSync(tmpdir())+'/delch-command-')
- const before=process.env.HOME
- process.env.HOME=root
- t.after(()=>{process.env.HOME=before;rmSync(root,{recursive:true})})
+ const before=process.env[windows?'USERPROFILE':'HOME']
+ process.env[windows?'USERPROFILE':'HOME']=root
+ t.after(()=>{process.env[windows?'USERPROFILE':'HOME']=before;rmSync(root,{recursive:true})})
  assert.equal(r('node:os').homedir(),root)
  const cp=r('node:child_process'),original=cp.execFile
  const sync=r('node:module').syncBuiltinESMExports
  const steps=[]
  cp.execFile=(cmd,args,opts,cb)=>{
+   if(windows){
+     assert.match(cmd,/powershell.exe$/i)
+     steps.push(opts.env.DELCH_MODE)
+     return cb(null,{stdout:'OK'})
+   }
    assert.equal(cmd,'/usr/bin/osascript')
    assert.match(args[1],/display alert msg/)
    assert.doesNotMatch(args[1],/default answer|with icon caution/)
@@ -86,8 +91,8 @@ test('Harness executes the real delete command on an open writer with simulated 
  t.after(()=>handle.dispose())
  const answer=await ctx.commands.execute(handle.agent,'/delch-delete',[],new AbortController().signal)
  assert.match(answer.result.text,/确认/)
- for(let i=0;i<100&&(!steps.length||scan(root+'/.dsh').length);i++)await delay(20)
+ for(let i=0;i<100&&(!steps.length||scan(r('node:path').join(root,'.dsh')).length);i++)await delay(20)
  assert.deepEqual(steps,['confirm'])
  assert.equal(ctx.agents.get(id),undefined)
- assert.equal(scan(root+'/.dsh').length,0)
+ assert.equal(scan(r('node:path').join(root,'.dsh')).length,0)
 })

@@ -1,5 +1,5 @@
-import {openSync,closeSync,constants} from 'node:fs'
-import {scan,plan,commit,check} from './store.js'
+import {join} from 'node:path'
+import {scan,plan,commit,check,inside,withLock} from './store.js'
 
 export const validId=id=>typeof id==='string'&&/^(session-)?[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id)
 const clean=x=>String(x).replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu,' ').slice(0,100)
@@ -8,10 +8,8 @@ function summary(a){
   return '删除「'+clean(title||'未命名对话')+'」？'
 }
 async function available(a,lock){
-  const fd=openSync(a.lock,constants.O_RDWR|constants.O_NOFOLLOW)
-  try{await lock(fd);return true}
-  catch(e){if(['EAGAIN','EWOULDBLOCK'].includes(e.code))return false;throw e}
-  finally{closeSync(fd)}
+  try{return await withLock(a,lock,()=>true)}
+  catch(e){if(['EAGAIN','EWOULDBLOCK','EBUSY'].includes(e.code))return false;throw e}
 }
 export async function deleteFlow({root,id,lock,ask,validate,release}){
   check(validId(id))
@@ -22,7 +20,7 @@ export async function deleteFlow({root,id,lock,ask,validate,release}){
   }
   const {all,a}=read()
   if(!release&&!await available(a,lock))throw Error('会话仍被占用，未删除。请停止任务或重启 Harness 后重试。')
-  const attachment=f=>f.optional&&f.path.startsWith(root+'/attachments/v1/objects/')
+  const attachment=f=>f.optional&&inside(join(root,'attachments/v1/objects'),f.path)
   const whole=plan(all,a,0)
   const count=whole.files.filter(attachment).length
   const answer=await ask('confirm',summary(a),count)

@@ -3,12 +3,16 @@ import assert from 'node:assert/strict'
 import * as fs from 'node:fs'
 import {tmpdir} from 'node:os'
 import {randomUUID} from 'node:crypto'
-import {createRequire} from 'node:module'
+import {windows,host,lockFor,initWindows,acquireWindows} from './platform.js'
+import {join} from 'node:path'
+import {withLock} from './store.js'
 import {zstdCompressSync} from 'node:zlib'
 import {plan,scan,commit,supportsHarness} from './store.js'
 import {apply} from './index.js'
-const require=createRequire('/Applications/DeepSeek Harness.app/Contents/Resources/app/dsh/package.json')
-const {tryLockExclusive}=require('@deepseek-ai/node-addon-system/flock')
+const standalone=windows&&process.env.DELCH_CI==='1'
+const require=standalone?null:host()
+if(standalone)initWindows((await import('koffi')).default)
+const tryLockExclusive=standalone?acquireWindows:lockFor(require)
 test('allow only Harness 0.3.0-rc.4 and rc.5 for deletion',()=>{
  for(const version of ['0.3.0-rc.4','0.3.0-rc.5'])assert.equal(supportsHarness(version),true)
  for(const version of ['0.3.0-rc.3','0.3.0-rc.6','0.3.0-rc.50','0.3.0',undefined])assert.equal(supportsHarness(version),false)
@@ -16,13 +20,13 @@ test('allow only Harness 0.3.0-rc.4 and rc.5 for deletion',()=>{
 function fixture(t){
  const root=fs.mkdtempSync(fs.realpathSync(tmpdir())+'/delch-')
  t.after(()=>fs.rmSync(root,{recursive:true}))
- const hash='a'.repeat(64),obj=root+'/attachments/v1/objects/aa/'+hash
+ const hash='a'.repeat(64),obj=join(root,'attachments/v1/objects/aa',hash)
  fs.mkdirSync(root+'/attachments/v1/objects/aa',{recursive:true})
  fs.writeFileSync(obj,'sample')
  function add(){
  const id='session-'+randomUUID(),dir=root+'/sessions/project/'+id
  fs.mkdirSync(dir,{recursive:true})
- fs.writeFileSync(dir+'/session.lock','')
+ if(!windows)fs.writeFileSync(dir+'/session.lock','')
  const rows=[{type:'session',version:4,id,cwd:root},...['permission/preset','turn/start','turn/end','agent/inbox/spliced','turn/start','user/message','turn/end'].map((type,seq)=>({type,seq,data:seq===5?{attachmentId:'sha256:'+hash}:{}}))]
  fs.writeFileSync(dir+'/session.v4.jsonl.zstd',zstdCompressSync(rows.map(x=>JSON.stringify(x)).join('\n')+'\n'))
  }
@@ -45,15 +49,15 @@ test('shared object survives',async t=>{
 })
 test('locked session and stale preview',async t=>{
  const {root}=fixture(t),all=scan(root),a=all[0],p=plan(all,a,0)
- const fd=fs.openSync(a.lock,'r+')
- try{await tryLockExclusive(fd);await assert.rejects(commit(p,new Set(),tryLockExclusive))}finally{fs.closeSync(fd)}
- fs.chmodSync(a.path,0o400)
+ await withLock(a,tryLockExclusive,()=>assert.rejects(commit(p,new Set(),tryLockExclusive)))
+ if(windows)fs.appendFileSync(a.path,'x')
+ else fs.chmodSync(a.path,0o400)
  await assert.rejects(commit(p,new Set(),tryLockExclusive))
  assert(fs.existsSync(a.path))
 })
 test('link rejected',t=>{
  const {root,obj}=fixture(t)
- fs.unlinkSync(obj);fs.symlinkSync(scan(root)[0].path,obj)
+ fs.unlinkSync(obj);(windows?fs.linkSync:fs.symlinkSync)(scan(root)[0].path,obj)
  const all=scan(root)
  assert.throws(()=>plan(all,all[0],0))
 })
@@ -91,12 +95,10 @@ test('menu removes second turn only, retains attachment by default',async t=>{
 })
 test('busy session must unlock and be confirmed again',async t=>{
  const {root}=fixture(t)
- const fd=fs.openSync(scan(root)[0].lock,'r+')
- await tryLockExclusive(fd)
- try{
+ await withLock(scan(root)[0],tryLockExclusive,async()=>{
   await assert.rejects(flow(root,mode=>mode==='busy'),/占用/)
   assert.equal(scan(root).length,1)
- }finally{fs.closeSync(fd)}
+ })
 })
 test('menu rejects invalid input and launch paths',async t=>{
  const {root}=fixture(t)
@@ -136,7 +138,7 @@ test('sidebar menu routes to the clicked session without accepting paths',async(
    assert.equal((await requestDelete({agent:{session:{id}},rawInput:' session-'+randomUUID()})).kind,'error')
  }finally{delete globalThis.window}
 })
-test('packaged macOS helper removes a synthetic session with simulated dialog answers',async t=>{
+test('packaged macOS helper removes a synthetic session with simulated dialog answers',{skip:windows},async t=>{
  const {root}=fixture(t)
  const home=root+'/home'
  fs.mkdirSync(home)
@@ -160,4 +162,18 @@ require('node:module').syncBuiltinESMExports()`)
  execFileSync(process.execPath,['--require',root+'/mock.cjs',dir+'/delete-helper.js',target.id],{env:{HOME:home,PATH:'/usr/bin:/bin'},timeout:5000})
  assert.equal(fs.readFileSync(home+'/steps','utf8'),'confirm ')
  assert.equal(scan(home+'/.dsh').length,0)
+})
+test('deliverables stay within workspace and exclude hidden paths and data',t=>{
+ const {root}=fixture(t)
+ const a=scan(root)[0]
+ const cwd=join(root,'项目 A')
+ const work=join(cwd,'work')
+ fs.mkdirSync(work,{recursive:true})
+ const paths=['result.txt','.hidden','../other.txt','../../sessions/project/'+a.id+'/session.v4.jsonl.zstd']
+ for(const path of paths.slice(0,3))fs.writeFileSync(join(work,path),'sample')
+ a.h.cwd=work
+ a.rows.push({type:'deliverables/presented',data:{files:paths.map(path=>({path}))}})
+ a.root=join(root,'sessions')
+ const candidates=plan([a],a,0)
+ assert.deepEqual(candidates.files.map(f=>f.path),[join(work,'result.txt')])
 })

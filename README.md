@@ -1,8 +1,17 @@
 # dsh-delch
 
-0.1.10 支持 macOS 上的 DeepSeek Harness 0.3.0-rc.4 和 0.3.0-rc.5。其他宿主版本会阻止侧栏和终端删除。
+0.1.11 使用同一个 npm 包，适配 macOS 和 Windows 11（最低系统内部版本 22000）上的 DeepSeek Harness 0.3.0-rc.4 和 0.3.0-rc.5。其他宿主版本会阻止侧栏和终端删除。
 
 0.1.4 起可从侧栏会话菜单启动本机删除流程，无需额外安装终端工具。0.1.3 及以前版本只有终端删除功能。
+
+## Windows 11 使用说明
+
+Windows 支持为实验性，尚未完成 Windows 桌面版端到端验证。请先用临时会话测试，重要数据请提前备份。会话清理、附件选择、终端按轮次截断和更新与 macOS 共用同一套命令。Windows 10 不支持删除。
+
+- 从当前进程目录、用户安装目录或 Program Files 查找 DeepSeek Harness。自定义安装时，PowerShell 可先执行 `$env:DSH_DELCH_APP = 'D:\Apps\DeepSeek Harness'`，指定含 `resources\app\dsh\package.json` 的可信安装目录，再启动工具。插件需在启动宿主前设置环境变量。
+- 默认使用 `%USERPROFILE%\.dsh`。仅处理本机普通路径，拒绝重解析点及不属于当前用户的文件。使用普通用户运行。请退出其他登录会话中使用同一数据目录的 Harness，Windows 信号量按登录会话隔离。
+- 依赖宿主提供的 koffi 和系统 Windows PowerShell 5.1、Windows Forms。若系统策略阻止弹窗，未确认时不会删除。终端工具仍需安装受支持的桌面宿主。
+- 源码测试先运行 `npm pack` 再运行 `npm test`。在未安装宿主的 Windows 测试目录可执行 `npm install --no-save --ignore-scripts koffi@3.1.1`，再用 PowerShell 运行 `$env:DELCH_CI="1"; node --test test.js platform.test.js` 测试临时数据、原生锁和模拟确认。
 
 ## 在 Harness 安装插件（推荐）
 
@@ -26,7 +35,7 @@
 
 ## 从侧栏删除对话（0.1.4 起）
 
-1. 停止目标任务，点击会话「…」→「删除对话」。在 macOS 原生提示中核对标题。
+1. 停止目标任务，点击会话「…」→「删除对话」。在系统确认窗口中核对标题。
 2. 点击「删除」永久删除整个对话，保留附件和工作区文件。按 Esc 或点击「取消」即可退出。
 3. 有可清理附件时，可在同一窗口选「连同附件删除」。外部引用可能失效。按轮次删除请使用下方终端工具。
 4. 成功后不再弹窗。若会话仍被占用，请停止任务或重启 Harness 后重试。插件仅释放已跟踪的空闲会话，复核记录并获取文件锁后才删除。
@@ -34,7 +43,7 @@
 
 ## 可选方式：安装终端工具并清理会话
 
-终端工具要求 Node.js 24 或更高版本，建议 Node.js 26。默认应用位置为 `/Applications/DeepSeek Harness.app`，会话目录为 `~/.dsh/sessions`，支持 v4 JSONL Zstandard 格式。
+终端工具要求 Node.js 24 或更高版本，建议 Node.js 26。macOS 默认应用位置为 `/Applications/DeepSeek Harness.app`，会话目录为 `~/.dsh/sessions`，支持 v4 JSONL Zstandard 格式。
 
 在终端运行以下命令安装或更新工具，全局安装不会自动启用 Harness 插件。
 
@@ -81,5 +90,5 @@ npm install -g dsh-delch@latest
 
 - 以下工作区交付文件候选功能仅限终端工具。清除日志与同 ID 的 session_projcache。检查其他已扫描日志和保留前缀，列出未发现复用的 attachmentId 对象及工作区内 deliverables/presented 普通文件。检查无法覆盖其他应用、改名、别名和外部引用。跳过隐藏路径的交付文件、链接和无法确认的文件。不会遍历删除项目目录。
 - 不支持任意中间轮次单独删除、复杂继承历史、其他存储后端或异常目录结构。不会清理所有工具写入、派生图片缓存、其他会话副本、云端、备份或磁盘残留。删除文件不等于物理安全擦除。
-- 使用宿主 flock、文件状态复核、v4 校验及临时文件原子替换。没有全局锁，操作期间请勿并发写入，确保本机目录可信。多文件删除无法整体回滚，发生错误时检查实际结果。
+- macOS 使用宿主 flock，Windows 使用与宿主同名的本地内核信号量、文件状态复核、v4 校验及临时文件原子替换。没有全局锁，操作期间请勿并发写入，确保本机目录可信。多文件删除无法整体回滚，发生错误时检查实际结果。
 - 源码目录运行 npm test 使用临时数据。node verify.js 只读检查本机日志中允许截断的前缀，并在独立 Cordis 上下文加载插件。

@@ -1,21 +1,20 @@
 #!/usr/bin/env node
 import {createInterface} from 'node:readline/promises'
-import {createRequire} from 'node:module'
-import {homedir} from 'node:os'
+import {host,dataRoot,supportedOS,lockFor,windows} from './platform.js'
 import {randomBytes} from 'node:crypto'
 import {scan,plan,commit,check,supportsHarness} from './store.js'
 
 const safe=s=>JSON.stringify(s).replace(/[\p{Cf}\u007f-\u009f]/gu,c=>'\\u'+c.codePointAt(0).toString(16))
 async function run(){
-  check(process.platform==='darwin' && process.getuid()!==0 && process.stdin.isTTY && process.stdout.isTTY)
-  const require=createRequire('/Applications/DeepSeek Harness.app/Contents/Resources/app/dsh/package.json')
+  check(supportedOS() && process.stdin.isTTY && process.stdout.isTTY)
+  const require=host()
   check(supportsHarness(require('../package.json').version))
-  const {tryLockExclusive}=require('@deepseek-ai/node-addon-system/flock')
+  const tryLockExclusive=lockFor(require)
   const rl=createInterface({input:process.stdin,output:process.stdout})
   const ask=q=>rl.question(q)
   try{
     if(await ask('请完全退出所有 Harness 实例。已退出请输入 YES ＞ ')!=='YES')return
-    const all=scan(homedir()+'/.dsh')
+    const all=scan(dataRoot())
     all.forEach((a,i)=>console.log(i+1,a.id,safe(a.h.cwd),safe(a.h.createdAt),a.starts.length+' 轮'))
     const index=await ask('会话编号（回车取消）＞ ')
     if(!index)return
@@ -33,7 +32,7 @@ async function run(){
     }
     console.log(a.id,p.cut?'从第 '+input+' 轮删至末尾':'整个会话',safe(a.path))
     for(const f of p.files){
-      console.log(f.optional?'候选文件（可能为原件或仍被使用）':'同步清理缓存',safe(f.path))
+      console.log(f.optional?'候选文件（可能为原件或仍被使用）':'同步清理缓存',windows&&!/[\p{Cc}\p{Cf}]/u.test(f.path)?f.path:safe(f.path))
       if(f.optional && await ask('如确认归属且不再需要，请完整输入绝对路径，回车保留 ＞ ')===f.path)selected.add(f.path)
     }
     const token='DELETE '+randomBytes(4).toString('hex')

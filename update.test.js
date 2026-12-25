@@ -1,3 +1,4 @@
+import {anchor as hostAnchor} from './platform.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
@@ -21,7 +22,7 @@ test('same agent, single confirmation and Harness pinned origin',async()=>{
  assert.equal((await run(code)).kind,'success')
  assert.equal((await run(code)).kind,'error')
  assert.equal(calls.length,1)
- const r=createRequire('/Applications/DeepSeek Harness.app/Contents/Resources/app/dsh/package.json')
+ const r=createRequire(hostAnchor())
  const manager=r('@deepseek-ai/dsh-plugin-manager').default.prototype
  const options=calls[0][2]
  assert.equal(manager.planGitUpdate.call({registryFor:()=>undefined},'dsh-delch','github.com/Hedysx/dsh-delch#',options).spec,options.spec)

@@ -1,6 +1,6 @@
 {
   "name": "dsh-delch",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "type": "module",
   "main": "index.js",
   "bin": {
@@ -17,13 +17,15 @@
     "delete-flow.js",
     "launch.js",
     "dialog.js",
-    "lifecycle.js"
+    "lifecycle.js",
+    "platform.js",
+    "windows-dialog.js"
   ],
   "engines": {
     "node": ">=24"
   },
   "scripts": {
-    "test": "node --test test.js bundle.test.js update.test.js live.test.js"
+    "test": "node --test test.js bundle.test.js update.test.js live.test.js platform.test.js"
   },
   "dsh": {
     "bundle": {

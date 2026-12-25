@@ -1,9 +1,9 @@
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
-import {homedir} from 'node:os'
-import {createRequire} from 'node:module'
+import {host,dataRoot,supportedOS,lockFor,windows} from './platform.js'
 import {deleteFlow} from './delete-flow.js'
 import {check,supportsHarness} from './store.js'
+import {windowsAsk} from './windows-dialog.js'
 const execute=promisify(execFile)
 // Only constant program text runs. All display text travels as argv.
 const script=`on run argv
@@ -26,6 +26,7 @@ const script=`on run argv
   end try
 end run`
 async function ask(mode,text,count){
+  if(windows)return windowsAsk(execute,mode,text,count)
   const {stdout}=await execute('/usr/bin/osascript',['-e',script,mode,text,count?'yes':'no'],{timeout:300000})
   const value=stdout.trim()
   if(value==='cancel')throw Error('cancel')
@@ -38,17 +39,17 @@ async function ask(mode,text,count){
 }
 export async function runDeletion(id,release,flush){
 try{
-  const r=createRequire('/Applications/DeepSeek Harness.app/Contents/Resources/app/dsh/package.json')
-  check(process.platform==='darwin'&&process.getuid()!==0&&supportsHarness(r('../package.json').version))
-  const {tryLockExclusive}=r('@deepseek-ai/node-addon-system/flock')
+  const r=host()
+  check(supportedOS()&&supportsHarness(r('../package.json').version))
+  const tryLockExclusive=lockFor(r)
   const validate=(a,cut)=>{
     const {type,...header}=a.h
     r('@deepseek-ai/dsh-session-format-v3-to-v4').restoreReleasedV4Artifact(
       {header,events:a.rows.slice(1,cut),inheritedEventCount:0},r('@deepseek-ai/dsh-session').KNOWN_SESSION_EVENT_TYPES)
   }
   if(flush)check(await flush())
-  await deleteFlow({root:homedir()+'/.dsh',id,release,lock:tryLockExclusive,ask,validate})
+  await deleteFlow({root:dataRoot(),id,release,lock:tryLockExclusive,ask,validate})
 }catch(e){
-  if(e.message!=='cancel')await ask('notice',e.message?.startsWith('会话仍被占用')?e.message:'操作未完成。请检查会话是否已保存、存在分支引用或仍被占用。若已确认删除，请核对结果。').catch(()=>{})
+  if(e.message!=='cancel')await ask('notice',/^(会话仍被占用|找不到 Harness)/.test(e.message)?e.message:'操作未完成。请检查会话是否已保存、存在分支引用或仍被占用。若已确认删除，请核对结果。').catch(()=>{})
 }
 }
