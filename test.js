@@ -14,9 +14,9 @@ const standalone=windows&&process.env.DELCH_CI==='1'
 const require=standalone?null:host()
 if(standalone)initWindows((await import('koffi')).default)
 const tryLockExclusive=standalone?acquireWindows:lockFor(require)
-test('allow only Harness 0.3.0-rc.4 and rc.5 for deletion',()=>{
- for(const version of ['0.3.0-rc.4','0.3.0-rc.5'])assert.equal(supportsHarness(version),true)
- for(const version of ['0.3.0-rc.3','0.3.0-rc.6','0.3.0-rc.50','0.3.0',undefined])assert.equal(supportsHarness(version),false)
+test('allow only verified Harness versions for deletion',()=>{
+ for(const version of ['0.3.0-rc.4','0.3.0-rc.5','0.4.0-rc.1'])assert.equal(supportsHarness(version),true)
+ for(const version of ['0.3.0-rc.3','0.3.0-rc.6','0.3.0-rc.50','0.3.0','0.4.0-rc.2','0.4.0-rc.10','0.4.0',undefined])assert.equal(supportsHarness(version),false)
 })
 function fixture(t){
  const root=fs.mkdtempSync(join(fs.realpathSync.native(tmpdir()),'delch-'))
@@ -197,7 +197,7 @@ cp.execFile=(cmd,args,opts,cb)=>{
 }
 require('node:module').syncBuiltinESMExports()`)
  const target=scan(home+'/.dsh')[0]
- execFileSync(process.execPath,['--require',root+'/mock.cjs',dir+'/delete-helper.js',target.id],{env:{HOME:home,PATH:'/usr/bin:/bin'},timeout:5000})
+ execFileSync(process.execPath,['--require',root+'/mock.cjs',dir+'/delete-helper.js',target.id],{env:{ELECTRON_RUN_AS_NODE:'1',HOME:home,PATH:'/usr/bin:/bin'},timeout:5000})
  assert.equal(fs.readFileSync(home+'/steps','utf8'),'confirm ')
  assert.equal(scan(home+'/.dsh').length,0)
 })

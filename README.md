@@ -2,7 +2,7 @@
 
 在 DeepSeek Harness 侧栏删除本地对话，可选择是否同时清理附件。只想删掉最后几轮对话时，可使用离线终端工具。
 
-**兼容范围**　0.1.14 支持 DeepSeek Harness `0.3.0-rc.4` 和 `0.3.0-rc.5`。macOS 和 Windows 11（Build 22000 起，实验性支持）共用同一个 npm 包。其他宿主版本会阻止删除。
+**兼容范围**　0.1.15 支持 DeepSeek Harness `0.3.0-rc.4`、`0.3.0-rc.5` 和 `0.4.0-rc.1`（新版仅在 macOS 验证）。macOS 和 Windows 11（Build 22000 起，实验性支持）共用同一个 npm 包。其他宿主版本会阻止删除。
 
 [查看 npm 包](https://www.npmjs.com/package/dsh-delch) · [下载发布包](https://github.com/Hedysx/dsh-delch/releases/latest) · [反馈问题](https://github.com/Hedysx/dsh-delch/issues)
 
@@ -26,7 +26,7 @@
 
 ## 离线删除指定轮次
 
-终端工具需要 Node.js 24 或更高版本，以及可直接读取的兼容桌面宿主运行时。macOS 默认安装位置为 `/Applications/DeepSeek Harness.app`。会话保存在用户主目录下的 `.dsh/sessions`。
+终端工具需要 Node.js 24 或更高版本，以及可直接读取的兼容桌面宿主运行时。macOS 默认安装位置为 `/Applications/DeepSeek Harness.app`。新版 macOS 使用 app.asar 时，离线命令会以 Node 模式调用该应用自带的运行时。会话保存在用户主目录下的 `.dsh/sessions`。
 
 ```sh
 npm install -g dsh-delch@latest
@@ -58,7 +58,7 @@ npm install -g dsh-delch@latest
 <details>
 <summary>Windows 11 安装路径与终端限制</summary>
 
-0.1.14 可自动识别桌面版的 `resources\app.asar`。普通 Node.js 无法直接加载该归档中的模块，只有归档版时请使用侧栏。按轮次清理需要完整展开的可信宿主运行时。
+0.1.15 可自动识别桌面版的 `resources\app.asar`。普通 Node.js 无法直接加载该归档中的模块，只有归档版时请使用侧栏。按轮次清理需要完整展开的可信宿主运行时。
 
 自定义安装且自动识别失败时，可在 PowerShell 中设置 `$env:DSH_DELCH_APP = 'D:\Apps\DeepSeek Harness'`，替换为实际安装目录，再从同一终端启动宿主或工具。操作前请退出其他登录会话中使用同一数据目录的 Harness，避免并发写入。
 

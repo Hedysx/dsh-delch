@@ -9,7 +9,7 @@ export function inside(root,path){
   return !!rel&&!isAbsolute(rel)&&rel!=='..'&&!rel.startsWith('..'+sep)
 }
 const log = 'session.v4.jsonl.zstd'
-export const supportsHarness=version=>version==='0.3.0-rc.4'||version==='0.3.0-rc.5'
+export const supportsHarness=version=>version==='0.3.0-rc.4'||version==='0.3.0-rc.5'||version==='0.4.0-rc.1'
 
 export function check(ok) {
   if (!ok) throw Error('格式、文件归属或状态异常，已停止。')

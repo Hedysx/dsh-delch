@@ -31,8 +31,15 @@ export function windowsAnchor({resourcesPath,execPath,env},exists=existsSync){
   }
   throw Error('找不到 Harness，请将 DSH_DELCH_APP 设置为安装目录。')
 }
+const contents='/Applications/DeepSeek Harness.app/Contents'
+const archive=contents+'/Resources/app.asar'
+export function macNode(){
+  return process.platform==='darwin'&&!process.versions.electron&&existsSync(archive)
+    ?contents+'/MacOS/DeepSeek Harness':process.execPath
+}
 export function anchor(){
-  return windows?windowsAnchor(process):'/Applications/DeepSeek Harness.app/Contents/Resources/app/dsh/package.json'
+  if(windows)return windowsAnchor(process)
+  return (existsSync(archive)?archive:contents+'/Resources/app')+'/dsh/package.json'
 }
 export function host(){
   const r=createRequire(anchor())

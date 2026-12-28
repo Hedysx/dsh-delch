@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import {createInterface} from 'node:readline/promises'
-import {host,dataRoot,supportedOS,lockFor,windows} from './platform.js'
+import {spawnSync} from 'node:child_process'
+import {fileURLToPath} from 'node:url'
+import {macNode,host,dataRoot,supportedOS,lockFor,windows} from './platform.js'
 import {randomBytes} from 'node:crypto'
 import {scan,plan,commit,check,supportsHarness} from './store.js'
 
@@ -41,4 +43,10 @@ async function run(){
     console.log('已删除指定记录及选定文件。')
   }finally{rl.close()}
 }
-run().catch(e=>{console.error('操作停止，若已确认请检查是否部分完成。',safe(e.message));process.exitCode=1})
+const runtime=macNode()
+if(runtime!==process.execPath){
+  const child=spawnSync(runtime,[fileURLToPath(import.meta.url)],{
+    stdio:'inherit',env:{HOME:process.env.HOME,PATH:'/usr/bin:/bin',ELECTRON_RUN_AS_NODE:'1'}
+  })
+  process.exitCode=child.status??1
+}else run().catch(e=>{console.error('操作停止，若已确认请检查是否部分完成。',safe(e.message));process.exitCode=1})
